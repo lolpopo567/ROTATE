@@ -49,6 +49,9 @@
     .btn-secondary:hover { background: #388bfd; }
     .btn-danger { background: #da3633; }
     .btn-danger:hover { background: #f85149; }
+    .btn-outline { background: transparent; border: 1px solid #30363d; color: #e6edf3; }
+    .btn-outline:hover { background: #30363d; }
+    .btn-outline.active { background: #1f6feb; border-color: #1f6feb; color: white; }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
     .stat { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; text-align: center; }
     .stat-value { font-size: 1.5rem; font-weight: bold; color: #a5d6ff; }
@@ -65,6 +68,16 @@
     .fit-info .good { color: #7ee787; }
     .fit-info .warn { color: #d29922; }
     .require-note { color: #8b949e; font-size: 0.85rem; margin-top: 8px; }
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #30363d; padding-bottom: 8px; }
+    .mode-tab { flex: 1; text-align: center; }
+    .input-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; margin-top: 16px; align-items: end; }
+    @media (max-width: 600px) { .input-form { grid-template-columns: 1fr; } }
+    .input-group { display: flex; flex-direction: column; gap: 4px; }
+    .input-group label { font-size: 0.8rem; color: #8b949e; }
+    .input-group input { padding: 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; }
+    .exp-table { font-size: 0.8rem; }
+    .exp-table th:nth-child(1), .exp-table td:nth-child(1) { width: 40px; }
+    .section-divider { margin: 20px 0; padding-top: 16px; border-top: 1px solid #30363d; }
   </style>
 </head>
 <body>
@@ -123,29 +136,71 @@
         </div>
       </div>
 
-      <!-- Right: Graph & Equation -->
+      <!-- Right: Graph & Data -->
       <div class="panel">
-        <h2>📈 T² vs I Data Collection</h2>
-        <p class="require-note">Adjust parameters, then click <strong>"Record Point"</strong> to capture (I, T²). Need ≥2 points for fit line.</p>
-        
-        <div class="chart-container">
-          <canvas id="chart"></canvas>
+        <div class="mode-tabs">
+          <button class="btn btn-outline active" id="tab-sim" onclick="switchMode('simulation')">🧮 Simulation Mode</button>
+          <button class="btn btn-outline" id="tab-exp" onclick="switchMode('experimental')">🔬 Experimental Data</button>
         </div>
 
-        <div class="data-controls">
-          <button class="btn btn-secondary" id="btn-record" onclick="recordDataPoint()">📍 Record Point</button>
-          <button class="btn btn-danger" id="btn-clear" onclick="clearDataPoints()">🗑 Clear All</button>
-          <span id="point-count" style="align-self:center; color:#8b949e; font-size:0.9rem;">Points: 0</span>
+        <!-- Simulation Mode Content -->
+        <div id="panel-sim">
+          <h2>📈 T² vs I Data Collection</h2>
+          <p class="require-note">Adjust parameters, then click <strong>"Record Point"</strong> to capture (I, T²). Need ≥2 points for fit line.</p>
+          
+          <div class="chart-container">
+            <canvas id="chart"></canvas>
+          </div>
+
+          <div class="data-controls">
+            <button class="btn btn-secondary" id="btn-record" onclick="recordDataPoint()">📍 Record Point</button>
+            <button class="btn btn-danger" id="btn-clear" onclick="clearDataPoints()">🗑 Clear All</button>
+            <span id="point-count" style="align-self:center; color:#8b949e; font-size:0.9rem;">Points: 0</span>
+          </div>
+
+          <table class="data-table" id="dataTable">
+            <thead>
+              <tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>κ (N·m/rad)</th><th>x (m)</th><th>m₁ (kg)</th><th>m₂ (kg)</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="fit-info" id="fitInfo" style="display:none;"></div>
         </div>
 
-        <table class="data-table" id="dataTable">
-          <thead>
-            <tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>κ (N·m/rad)</th><th>x (m)</th><th>m₁ (kg)</th><th>m₂ (kg)</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <!-- Experimental Mode Content -->
+        <div id="panel-exp" style="display:none;">
+          <h2>🔬 Experimental Data Input</h2>
+          <p class="require-note">Enter measured I and T values from your experiment. Each row adds a point to the graph.</p>
+          
+          <div class="input-form">
+            <div class="input-group">
+              <label>I (kg·m²)</label>
+              <input type="number" id="exp-I" step="0.0001" placeholder="e.g. 0.0125">
+            </div>
+            <div class="input-group">
+              <label>T (s)</label>
+              <input type="number" id="exp-T" step="0.01" placeholder="e.g. 2.45">
+            </div>
+            <button class="btn btn-secondary" onclick="addExperimentalPoint()">➕ Add Point</button>
+          </div>
+          
+          <div class="data-controls">
+            <button class="btn btn-danger" onclick="clearExperimentalPoints()">🗑 Clear All Experimental</button>
+            <span id="exp-point-count" style="align-self:center; color:#8b949e; font-size:0.9rem;">Experimental Points: 0</span>
+          </div>
 
-        <div class="fit-info" id="fitInfo" style="display:none;"></div>
+          <table class="data-table exp-table" id="expDataTable">
+            <thead>
+              <tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>Action</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="fit-info" id="expFitInfo" style="display:none;"></div>
+        </div>
+
+        <div class="section-divider"></div>
 
         <h2 style="margin-top: 24px;">📐 Governing Equations</h2>
         <div class="equation-box">
@@ -177,8 +232,11 @@
       I: 0, omega: 0, T: 0,
       thetaHistory: [], timeHistory: [],
       animId: null, lastTime: 0,
-      // Data collection
+      // Simulation data collection
       dataPoints: [], // {I, T, T2, k, x, m1, m2, L, mr}
+      // Experimental data
+      expPoints: [], // {I, T, T2}
+      currentMode: 'simulation'
     };
 
     // ========== DOM ==========
@@ -192,7 +250,7 @@
       data: {
         datasets: [
           {
-            label: 'Data Points',
+            label: 'Simulation Points',
             data: [],
             backgroundColor: '#f78166',
             borderColor: '#f78166',
@@ -201,11 +259,31 @@
             showLine: false
           },
           {
+            label: 'Experimental Points',
+            data: [],
+            backgroundColor: '#7ee787',
+            borderColor: '#7ee787',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointStyle: 'triangle',
+            showLine: false
+          },
+          {
             label: 'Theory: T² = (4π²/κ)·I',
             data: [],
             borderColor: '#58a6ff',
             borderWidth: 2,
             borderDash: [5, 5],
+            pointRadius: 0,
+            showLine: true,
+            fill: false
+          },
+          {
+            label: 'Combined Fit',
+            data: [],
+            borderColor: '#a371f7',
+            borderWidth: 2,
+            borderDash: [2, 2],
             pointRadius: 0,
             showLine: true,
             fill: false
@@ -236,7 +314,11 @@
             callbacks: {
               label: function(context) {
                 const p = context.raw;
-                return [`I = ${p.x.toFixed(4)} kg·m²`, `T² = ${p.y.toFixed(4)} s²`, `T = ${Math.sqrt(p.y).toFixed(3)} s`];
+                const dsLabel = context.dataset.label;
+                if (dsLabel.includes('Theory') || dsLabel.includes('Fit')) {
+                  return [`T² = ${p.y.toFixed(4)} s² at I = ${p.x.toFixed(4)} kg·m²`];
+                }
+                return [`${dsLabel}`, `I = ${p.x.toFixed(4)} kg·m²`, `T² = ${p.y.toFixed(4)} s²`, `T = ${Math.sqrt(p.y).toFixed(3)} s`];
               }
             }
           }
@@ -292,7 +374,18 @@
       document.getElementById('stat-T').textContent = state.T.toFixed(2);
     }
 
-    // ========== Data Collection ==========
+    // ========== Mode Switching ==========
+    function switchMode(mode) {
+      state.currentMode = mode;
+      document.getElementById('panel-sim').style.display = mode === 'simulation' ? 'block' : 'none';
+      document.getElementById('panel-exp').style.display = mode === 'experimental' ? 'block' : 'none';
+      document.getElementById('tab-sim').classList.toggle('active', mode === 'simulation');
+      document.getElementById('tab-exp').classList.toggle('active', mode === 'experimental');
+      updateChart();
+      updateFitInfo();
+    }
+
+    // ========== Simulation Data Collection ==========
     function recordDataPoint() {
       const T2 = state.T * state.T;
       const point = {
@@ -308,7 +401,7 @@
       };
       state.dataPoints.push(point);
       updateChart();
-      updateDataTable();
+      updateSimDataTable();
       updateFitInfo();
       document.getElementById('point-count').textContent = `Points: ${state.dataPoints.length}`;
     }
@@ -316,40 +409,12 @@
     function clearDataPoints() {
       state.dataPoints = [];
       updateChart();
-      updateDataTable();
+      updateSimDataTable();
       updateFitInfo();
       document.getElementById('point-count').textContent = 'Points: 0';
     }
 
-    function updateChart() {
-      // Data points
-      const pointData = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
-      chart.data.datasets[0].data = pointData;
-
-      // Theory line (if ≥2 points and same κ)
-      if (state.dataPoints.length >= 2) {
-        // Check if all points have same κ (for valid theory line)
-        const kVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
-        if (kVals.length === 1) {
-          const k = state.dataPoints[0].k;
-          const slope = 4 * Math.PI * Math.PI / k;
-          const minI = Math.min(...state.dataPoints.map(p => p.I));
-          const maxI = Math.max(...state.dataPoints.map(p => p.I));
-          const padding = (maxI - minI) * 0.1 || 0.01;
-          chart.data.datasets[1].data = [
-            { x: minI - padding, y: slope * (minI - padding) },
-            { x: maxI + padding, y: slope * (maxI + padding) }
-          ];
-        } else {
-          chart.data.datasets[1].data = [];
-        }
-      } else {
-        chart.data.datasets[1].data = [];
-      }
-      chart.update('none');
-    }
-
-    function updateDataTable() {
+    function updateSimDataTable() {
       const tbody = document.querySelector('#dataTable tbody');
       tbody.innerHTML = state.dataPoints.map((p, i) => `
         <tr>
@@ -365,71 +430,175 @@
       `).join('');
     }
 
-    function updateFitInfo() {
-      const el = document.getElementById('fitInfo');
-      if (state.dataPoints.length < 2) {
-        el.style.display = 'none';
+    // ========== Experimental Data Collection ==========
+    function addExperimentalPoint() {
+      const I = parseFloat(document.getElementById('exp-I').value);
+      const T = parseFloat(document.getElementById('exp-T').value);
+      if (isNaN(I) || isNaN(T) || I <= 0 || T <= 0) {
+        alert('Please enter valid positive values for I and T');
         return;
       }
+      const T2 = T * T;
+      state.expPoints.push({ I, T, T2 });
+      document.getElementById('exp-I').value = '';
+      document.getElementById('exp-T').value = '';
+      updateChart();
+      updateExpDataTable();
+      updateFitInfo();
+      document.getElementById('exp-point-count').textContent = `Experimental Points: ${state.expPoints.length}`;
+    }
 
-      // Linear regression on T² vs I
-      const n = state.dataPoints.length;
-      const sumX = state.dataPoints.reduce((s, p) => s + p.I, 0);
-      const sumY = state.dataPoints.reduce((s, p) => s + p.T2, 0);
-      const sumXY = state.dataPoints.reduce((s, p) => s + p.I * p.T2, 0);
-      const sumXX = state.dataPoints.reduce((s, p) => s + p.I * p.I, 0);
+    function clearExperimentalPoints() {
+      state.expPoints = [];
+      updateChart();
+      updateExpDataTable();
+      updateFitInfo();
+      document.getElementById('exp-point-count').textContent = 'Experimental Points: 0';
+    }
+
+    function updateExpDataTable() {
+      const tbody = document.querySelector('#expDataTable tbody');
+      tbody.innerHTML = state.expPoints.map((p, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${p.I.toFixed(4)}</td>
+          <td>${p.T.toFixed(3)}</td>
+          <td>${p.T2.toFixed(4)}</td>
+          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:0.75rem;" onclick="removeExpPoint(${i})">✕</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function removeExpPoint(index) {
+      state.expPoints.splice(index, 1);
+      updateChart();
+      updateExpDataTable();
+      updateFitInfo();
+      document.getElementById('exp-point-count').textContent = `Experimental Points: ${state.expPoints.length}`;
+    }
+
+    // ========== Chart Updates ==========
+    function updateChart() {
+      // Simulation points
+      chart.data.datasets[0].data = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
       
-      const denom = n * sumXX - sumX * sumX;
-      let slope, intercept, r2, validFit = true;
-      
-      if (denom === 0) {
-        // All I values are identical - can't fit a line
-        validFit = false;
-        slope = NaN;
-        intercept = NaN;
-        r2 = NaN;
+      // Experimental points
+      chart.data.datasets[1].data = state.expPoints.map(p => ({ x: p.I, y: p.T2 }));
+
+      // Theory line (from simulation points with same κ)
+      const simKVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
+      if (state.dataPoints.length >= 2 && simKVals.length === 1) {
+        const k = state.dataPoints[0].k;
+        const slope = 4 * Math.PI * Math.PI / k;
+        const allI = [...state.dataPoints.map(p => p.I), ...state.expPoints.map(p => p.I)];
+        const minI = Math.min(...allI);
+        const maxI = Math.max(...allI);
+        const padding = (maxI - minI) * 0.1 || 0.01;
+        chart.data.datasets[2].data = [
+          { x: minI - padding, y: slope * (minI - padding) },
+          { x: maxI + padding, y: slope * (maxI + padding) }
+        ];
       } else {
-        slope = (n * sumXY - sumX * sumY) / denom;
-        intercept = (sumY - slope * sumX) / n;
-        
-        // R²
-        const yMean = sumY / n;
-        const ssTot = state.dataPoints.reduce((s, p) => s + (p.T2 - yMean) ** 2, 0);
-        const ssRes = state.dataPoints.reduce((s, p) => s + (p.T2 - (slope * p.I + intercept)) ** 2, 0);
-        r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+        chart.data.datasets[2].data = [];
       }
 
-      // Theoretical slope
-      const kVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
-      let theorySlope = null;
-      if (kVals.length === 1) {
-        theorySlope = 4 * Math.PI * Math.PI / state.dataPoints[0].k;
-      }
-
-      el.style.display = 'block';
-      let html = '';
-      if (validFit && !isNaN(slope)) {
-        html += `<strong>Linear Fit:</strong> T² = ${slope.toFixed(4)}·I + ${intercept.toFixed(4)}<br>`;
-        html += `<strong>R² = ${r2.toFixed(6)}</strong><br>`;
-      } else {
-        html += `<span class="warn">⚠ Cannot fit line — all I values are identical</span><br>`;
-        html += `<strong>R² = N/A</strong><br>`;
-      }
-      
-      if (theorySlope !== null) {
-        html += `<strong>Theory:</strong> T² = ${theorySlope.toFixed(4)}·I (κ = ${state.dataPoints[0].k.toFixed(3)})<br>`;
-        if (validFit && !isNaN(slope) && theorySlope !== 0) {
-          const error = Math.abs((slope - theorySlope) / theorySlope * 100);
-          html += `<span class="${error < 5 ? 'good' : 'warn'}">Slope error: ${error.toFixed(2)}%</span>`;
-        } else if (!validFit || isNaN(slope)) {
-          html += `<span class="warn">Slope error: N/A (need varying I values)</span>`;
+      // Combined fit line (all points)
+      const allPoints = [
+        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2 })),
+        ...state.expPoints.map(p => ({ x: p.I, y: p.T2 }))
+      ];
+      if (allPoints.length >= 2) {
+        const fit = linearFit(allPoints);
+        if (fit.valid) {
+          const minX = Math.min(...allPoints.map(p => p.x));
+          const maxX = Math.max(...allPoints.map(p => p.x));
+          const padding = (maxX - minX) * 0.1 || 0.01;
+          chart.data.datasets[3].data = [
+            { x: minX - padding, y: fit.slope * (minX - padding) + fit.intercept },
+            { x: maxX + padding, y: fit.slope * (maxX + padding) + fit.intercept }
+          ];
         } else {
-          html += `<span class="warn">Slope error: N/A</span>`;
+          chart.data.datasets[3].data = [];
         }
       } else {
-        html += `<span class="warn">⚠ Multiple κ values — theory line not shown</span>`;
+        chart.data.datasets[3].data = [];
       }
-      el.innerHTML = html;
+
+      chart.update('none');
+    }
+
+    // ========== Linear Regression Helper ==========
+    function linearFit(points) {
+      const n = points.length;
+      const sumX = points.reduce((s, p) => s + p.x, 0);
+      const sumY = points.reduce((s, p) => s + p.y, 0);
+      const sumXY = points.reduce((s, p) => s + p.x * p.y, 0);
+      const sumXX = points.reduce((s, p) => s + p.x * p.x, 0);
+      
+      const denom = n * sumXX - sumX * sumX;
+      if (denom === 0) return { valid: false };
+      
+      const slope = (n * sumXY - sumX * sumY) / denom;
+      const intercept = (sumY - slope * sumX) / n;
+      
+      const yMean = sumY / n;
+      const ssTot = points.reduce((s, p) => s + (p.y - yMean) ** 2, 0);
+      const ssRes = points.reduce((s, p) => s + (p.y - (slope * p.x + intercept)) ** 2, 0);
+      const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+      
+      return { valid: true, slope, intercept, r2 };
+    }
+
+    // ========== Fit Info ==========
+    function updateFitInfo() {
+      // Simulation fit
+      const simEl = document.getElementById('fitInfo');
+      const simPoints = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
+      if (simPoints.length < 2) {
+        simEl.style.display = 'none';
+      } else {
+        const fit = linearFit(simPoints);
+        const kVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
+        let theorySlope = null;
+        if (kVals.length === 1) theorySlope = 4 * Math.PI * Math.PI / state.dataPoints[0].k;
+        
+        simEl.style.display = 'block';
+        let html = '<strong>📊 Simulation Data Fit:</strong><br>';
+        if (fit.valid) {
+          html += `T² = ${fit.slope.toFixed(4)}·I + ${fit.intercept.toFixed(4)}<br>`;
+          html += `R² = ${fit.r2.toFixed(6)}<br>`;
+        } else {
+          html += `<span class="warn">⚠ Cannot fit — all I values identical</span><br>`;
+        }
+        if (theorySlope !== null) {
+          html += `<strong>Theory:</strong> T² = ${theorySlope.toFixed(4)}·I (κ = ${state.dataPoints[0].k.toFixed(3)})<br>`;
+          if (fit.valid) {
+            const error = Math.abs((fit.slope - theorySlope) / theorySlope * 100);
+            html += `<span class="${error < 5 ? 'good' : 'warn'}">Slope error: ${error.toFixed(2)}%</span>`;
+          }
+        }
+        simEl.innerHTML = html;
+      }
+
+      // Experimental fit
+      const expEl = document.getElementById('expFitInfo');
+      const expPoints = state.expPoints.map(p => ({ x: p.I, y: p.T2 }));
+      if (expPoints.length < 2) {
+        expEl.style.display = 'none';
+      } else {
+        const fit = linearFit(expPoints);
+        expEl.style.display = 'block';
+        let html = '<strong>🔬 Experimental Data Fit:</strong><br>';
+        if (fit.valid) {
+          const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
+          html += `T² = ${fit.slope.toFixed(4)}·I + ${fit.intercept.toFixed(4)}<br>`;
+          html += `R² = ${fit.r2.toFixed(6)}<br>`;
+          html += `<strong>Implied κ:</strong> ${kFromFit.toFixed(4)} N·m/rad`;
+        } else {
+          html += `<span class="warn">⚠ Cannot fit — all I values identical</span>`;
+        }
+        expEl.innerHTML = html;
+      }
     }
 
     // ========== Simulation Animation ==========
