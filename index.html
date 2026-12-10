@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Torsional Oscillation in Space - Rotational Dynamics</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-error-bars"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -64,20 +65,33 @@
     .data-table th, .data-table td { padding: 8px; text-align: center; border: 1px solid #30363d; }
     .data-table th { background: #0d1117; color: #58a6ff; }
     .data-table tr:nth-child(even) { background: #0d1117; }
-    .fit-info { margin-top: 12px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; font-family: monospace; font-size: 0.9rem; }
+    .fit-info { margin-top: 12px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; font-family: monospace; font-size: 0.85rem; }
     .fit-info .good { color: #7ee787; }
     .fit-info .warn { color: #d29922; }
+    .fit-info .error { color: #f85149; }
     .require-note { color: #8b949e; font-size: 0.85rem; margin-top: 8px; }
     .mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #30363d; padding-bottom: 8px; }
     .mode-tab { flex: 1; text-align: center; }
-    .input-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; margin-top: 16px; align-items: end; }
+    .input-form { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 12px; margin-top: 16px; align-items: end; }
+    @media (max-width: 900px) { .input-form { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 600px) { .input-form { grid-template-columns: 1fr; } }
     .input-group { display: flex; flex-direction: column; gap: 4px; }
-    .input-group label { font-size: 0.8rem; color: #8b949e; }
+    .input-group label { font-size: 0.75rem; color: #8b949e; }
     .input-group input { padding: 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; }
-    .exp-table { font-size: 0.8rem; }
-    .exp-table th:nth-child(1), .exp-table td:nth-child(1) { width: 40px; }
+    .exp-table { font-size: 0.75rem; }
+    .exp-table th, .exp-table td { padding: 6px; }
     .section-divider { margin: 20px 0; padding-top: 16px; border-top: 1px solid #30363d; }
+    .residuals-container { margin-top: 16px; height: 150px; }
+    .error-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+    .error-stat { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; }
+    .error-stat-label { font-size: 0.7rem; color: #8b949e; }
+    .error-stat-value { font-size: 1rem; font-weight: bold; color: #a5d6ff; font-family: monospace; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .tab-btn { padding: 8px 16px; background: transparent; border: 1px solid #30363d; color: #e6edf3; border-radius: 6px 6px 0 0; cursor: pointer; font-size: 0.85rem; }
+    .tab-btn:hover { background: #30363d; }
+    .tab-btn.active { background: #1f6feb; border-color: #1f6feb; color: white; }
+    .tab-panel { border: 1px solid #30363d; border-radius: 0 0 8px 8px; padding: 16px; margin-top: -1px; }
   </style>
 </head>
 <body>
@@ -144,7 +158,7 @@
         </div>
 
         <!-- Simulation Mode Content -->
-        <div id="panel-sim">
+        <div id="panel-sim" class="tab-content active">
           <h2>📈 T² vs I Data Collection</h2>
           <p class="require-note">Adjust parameters, then click <strong>"Record Point"</strong> to capture (I, T²). Need ≥2 points for fit line.</p>
           
@@ -169,9 +183,9 @@
         </div>
 
         <!-- Experimental Mode Content -->
-        <div id="panel-exp" style="display:none;">
+        <div id="panel-exp" class="tab-content" style="display:none;">
           <h2>🔬 Experimental Data Input</h2>
-          <p class="require-note">Enter measured I and T values from your experiment. Each row adds a point to the graph.</p>
+          <p class="require-note">Enter measured I, T values with uncertainties. Error bars and weighted fit will be computed automatically.</p>
           
           <div class="input-form">
             <div class="input-group">
@@ -179,8 +193,16 @@
               <input type="number" id="exp-I" step="0.0001" placeholder="e.g. 0.0125">
             </div>
             <div class="input-group">
+              <label>δI (kg·m²)</label>
+              <input type="number" id="exp-dI" step="0.0001" placeholder="e.g. 0.0005" value="0">
+            </div>
+            <div class="input-group">
               <label>T (s)</label>
               <input type="number" id="exp-T" step="0.01" placeholder="e.g. 2.45">
+            </div>
+            <div class="input-group">
+              <label>δT (s)</label>
+              <input type="number" id="exp-dT" step="0.01" placeholder="e.g. 0.05" value="0">
             </div>
             <button class="btn btn-secondary" onclick="addExperimentalPoint()">➕ Add Point</button>
           </div>
@@ -192,12 +214,28 @@
 
           <table class="data-table exp-table" id="expDataTable">
             <thead>
-              <tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>Action</th></tr>
+              <tr><th>#</th><th>I ± δI (kg·m²)</th><th>T ± δT (s)</th><th>T² ± δT² (s²)</th><th>Action</th></tr>
             </thead>
             <tbody></tbody>
           </table>
 
-          <div class="fit-info" id="expFitInfo" style="display:none;"></div>
+          <!-- Tabbed Fit Info -->
+          <div style="margin-top: 16px;">
+            <div style="display:flex; gap:4px;">
+              <button class="tab-btn active" onclick="switchExpTab('fit')">📊 Fit Results</button>
+              <button class="tab-btn" onclick="switchExpTab('errors')">📐 Error Analysis</button>
+              <button class="tab-btn" onclick="switchExpTab('residuals')">📉 Residuals</button>
+            </div>
+            <div class="tab-panel">
+              <div id="exp-tab-fit" class="tab-content active"></div>
+              <div id="exp-tab-errors" class="tab-content"></div>
+              <div id="exp-tab-residuals" class="tab-content">
+                <div class="chart-container residuals-container">
+                  <canvas id="residualsChart"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="section-divider"></div>
@@ -212,6 +250,9 @@
           <div>θ(t) = θ₀·cos(ωt)  where  ω = √(κ/I)</div>
           <div style="margin-top: 12px;"><strong>Period:</strong></div>
           <div>T = 2π·√(I/κ)  →  T² = (4π²/κ)·I  <span class="const">← your equation</span></div>
+          <div style="margin-top: 12px;"><strong>Error Propagation:</strong></div>
+          <div>δ(T²) = 2T·δT</div>
+          <div>δκ/κ = √[(δ(slope)/slope)² + (δ(intercept)/intercept)²] (for T² = slope·I + intercept)</div>
         </div>
 
         <h2 style="margin-top: 24px;">📊 Current Values</h2>
@@ -232,19 +273,19 @@
       I: 0, omega: 0, T: 0,
       thetaHistory: [], timeHistory: [],
       animId: null, lastTime: 0,
-      // Simulation data collection
-      dataPoints: [], // {I, T, T2, k, x, m1, m2, L, mr}
-      // Experimental data
-      expPoints: [], // {I, T, T2}
-      currentMode: 'simulation'
+      dataPoints: [],
+      expPoints: [], // {I, dI, T, dT, T2, dT2}
+      currentMode: 'simulation',
+      currentExpTab: 'fit'
     };
 
     // ========== DOM ==========
     const canvas = document.getElementById('simCanvas');
     const ctx = canvas.getContext('2d');
     const chartCtx = document.getElementById('chart').getContext('2d');
+    const residualsCtx = document.getElementById('residualsChart').getContext('2d');
 
-    // Chart.js setup - Scatter plot T² vs I
+    // Chart.js setup - Scatter plot T² vs I with error bars
     const chart = new Chart(chartCtx, {
       type: 'scatter',
       data: {
@@ -266,7 +307,11 @@
             pointRadius: 6,
             pointHoverRadius: 8,
             pointStyle: 'triangle',
-            showLine: false
+            showLine: false,
+            errorBars: {
+              x: { color: '#7ee787', width: 2 },
+              y: { color: '#7ee787', width: 2 }
+            }
           },
           {
             label: 'Theory: T² = (4π²/κ)·I',
@@ -279,7 +324,7 @@
             fill: false
           },
           {
-            label: 'Combined Fit',
+            label: 'Weighted Fit',
             data: [],
             borderColor: '#a371f7',
             borderWidth: 2,
@@ -293,19 +338,8 @@
       options: {
         responsive: true, maintainAspectRatio: false,
         scales: {
-          x: { 
-            title: { display: true, text: 'Moment of Inertia I (kg·m²)', color: '#8b949e' }, 
-            grid: { color: '#30363d' }, 
-            ticks: { color: '#8b949e' },
-            type: 'linear',
-            position: 'bottom'
-          },
-          y: { 
-            title: { display: true, text: 'Period Squared T² (s²)', color: '#8b949e' }, 
-            grid: { color: '#30363d' }, 
-            ticks: { color: '#8b949e' },
-            type: 'linear'
-          }
+          x: { title: { display: true, text: 'Moment of Inertia I (kg·m²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear', position: 'bottom' },
+          y: { title: { display: true, text: 'Period Squared T² (s²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' }
         },
         plugins: { 
           legend: { display: true, labels: { color: '#e6edf3' } },
@@ -318,7 +352,11 @@
                 if (dsLabel.includes('Theory') || dsLabel.includes('Fit')) {
                   return [`T² = ${p.y.toFixed(4)} s² at I = ${p.x.toFixed(4)} kg·m²`];
                 }
-                return [`${dsLabel}`, `I = ${p.x.toFixed(4)} kg·m²`, `T² = ${p.y.toFixed(4)} s²`, `T = ${Math.sqrt(p.y).toFixed(3)} s`];
+                const err = p._error || {};
+                let lines = [dsLabel, `I = ${p.x.toFixed(4)} kg·m²`, `T² = ${p.y.toFixed(4)} s²`, `T = ${Math.sqrt(p.y).toFixed(3)} s`];
+                if (err.x) lines.push(`δI = ±${err.x.toFixed(4)} kg·m²`);
+                if (err.y) lines.push(`δT² = ±${err.y.toFixed(4)} s²`);
+                return lines;
               }
             }
           }
@@ -327,12 +365,27 @@
       }
     });
 
+    // Residuals chart
+    const residualsChart = new Chart(residualsCtx, {
+      type: 'scatter',
+      data: { datasets: [{ label: 'Residuals', data: [], backgroundColor: '#f78166', borderColor: '#f78166', pointRadius: 5, showLine: false }, { label: 'Zero Line', data: [], borderColor: '#8b949e', borderWidth: 1, borderDash: [4, 4], pointRadius: 0, showLine: true }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { title: { display: true, text: 'I (kg·m²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' },
+          y: { title: { display: true, text: 'Residual (s²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' }
+        },
+        plugins: { legend: { display: true, labels: { color: '#e6edf3' } }, tooltip: { callbacks: { label: ctx => `Residual: ${ctx.raw.y.toFixed(4)} s²` } } },
+        animation: { duration: 0 }
+      }
+    });
+
     // ========== Physics ==========
     function computeInertia() {
       const { L, x, m1, m2, mr } = state;
       const halfL = L / 2;
-      const r1 = halfL - x; // brass at +L/2
-      const r2 = halfL + x; // plastic at -L/2
+      const r1 = halfL - x;
+      const r2 = halfL + x;
       const I_masses = m1 * r1 * r1 + m2 * r2 * r2;
       const I_rod_cm = (1/12) * mr * L * L;
       const I_rod = I_rod_cm + mr * x * x;
@@ -385,20 +438,18 @@
       updateFitInfo();
     }
 
+    function switchExpTab(tab) {
+      state.currentExpTab = tab;
+      ['fit', 'errors', 'residuals'].forEach(t => {
+        document.getElementById(`exp-tab-${t}`).classList.toggle('active', t === tab);
+        document.querySelectorAll('.tab-btn')[['fit', 'errors', 'residuals'].indexOf(t)].classList.toggle('active', t === tab);
+      });
+    }
+
     // ========== Simulation Data Collection ==========
     function recordDataPoint() {
       const T2 = state.T * state.T;
-      const point = {
-        I: state.I,
-        T: state.T,
-        T2: T2,
-        k: state.k,
-        x: state.x,
-        m1: state.m1,
-        m2: state.m2,
-        L: state.L,
-        mr: state.mr
-      };
+      const point = { I: state.I, T: state.T, T2: T2, k: state.k, x: state.x, m1: state.m1, m2: state.m2, L: state.L, mr: state.mr };
       state.dataPoints.push(point);
       updateChart();
       updateSimDataTable();
@@ -417,31 +468,24 @@
     function updateSimDataTable() {
       const tbody = document.querySelector('#dataTable tbody');
       tbody.innerHTML = state.dataPoints.map((p, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${p.I.toFixed(4)}</td>
-          <td>${p.T.toFixed(3)}</td>
-          <td>${p.T2.toFixed(4)}</td>
-          <td>${p.k.toFixed(3)}</td>
-          <td>${p.x.toFixed(3)}</td>
-          <td>${p.m1.toFixed(2)}</td>
-          <td>${p.m2.toFixed(2)}</td>
-        </tr>
+        <tr><td>${i + 1}</td><td>${p.I.toFixed(4)}</td><td>${p.T.toFixed(3)}</td><td>${p.T2.toFixed(4)}</td><td>${p.k.toFixed(3)}</td><td>${p.x.toFixed(3)}</td><td>${p.m1.toFixed(2)}</td><td>${p.m2.toFixed(2)}</td></tr>
       `).join('');
     }
 
     // ========== Experimental Data Collection ==========
     function addExperimentalPoint() {
       const I = parseFloat(document.getElementById('exp-I').value);
+      const dI = parseFloat(document.getElementById('exp-dI').value) || 0;
       const T = parseFloat(document.getElementById('exp-T').value);
-      if (isNaN(I) || isNaN(T) || I <= 0 || T <= 0) {
-        alert('Please enter valid positive values for I and T');
-        return;
-      }
+      const dT = parseFloat(document.getElementById('exp-dT').value) || 0;
+      if (isNaN(I) || isNaN(T) || I <= 0 || T <= 0) { alert('Please enter valid positive values for I and T'); return; }
       const T2 = T * T;
-      state.expPoints.push({ I, T, T2 });
+      const dT2 = 2 * T * dT; // Error propagation: δ(T²) = 2T·δT
+      state.expPoints.push({ I, dI, T, dT, T2, dT2 });
       document.getElementById('exp-I').value = '';
+      document.getElementById('exp-dI').value = '0';
       document.getElementById('exp-T').value = '';
+      document.getElementById('exp-dT').value = '0';
       updateChart();
       updateExpDataTable();
       updateFitInfo();
@@ -461,10 +505,10 @@
       tbody.innerHTML = state.expPoints.map((p, i) => `
         <tr>
           <td>${i + 1}</td>
-          <td>${p.I.toFixed(4)}</td>
-          <td>${p.T.toFixed(3)}</td>
-          <td>${p.T2.toFixed(4)}</td>
-          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:0.75rem;" onclick="removeExpPoint(${i})">✕</button></td>
+          <td>${p.I.toFixed(4)} ± ${p.dI.toFixed(4)}</td>
+          <td>${p.T.toFixed(3)} ± ${p.dT.toFixed(3)}</td>
+          <td>${p.T2.toFixed(4)} ± ${p.dT2.toFixed(4)}</td>
+          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:0.7rem;" onclick="removeExpPoint(${i})">✕</button></td>
         </tr>
       `).join('');
     }
@@ -482,10 +526,14 @@
       // Simulation points
       chart.data.datasets[0].data = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
       
-      // Experimental points
-      chart.data.datasets[1].data = state.expPoints.map(p => ({ x: p.I, y: p.T2 }));
+      // Experimental points with error bars
+      chart.data.datasets[1].data = state.expPoints.map(p => ({ 
+        x: p.I, y: p.T2, 
+        _error: { x: p.dI, y: p.dT2 },
+        errorBars: { x: { plus: p.dI, minus: p.dI }, y: { plus: p.dT2, minus: p.dT2 } }
+      }));
 
-      // Theory line (from simulation points with same κ)
+      // Theory line
       const simKVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
       if (state.dataPoints.length >= 2 && simKVals.length === 1) {
         const k = state.dataPoints[0].k;
@@ -502,13 +550,13 @@
         chart.data.datasets[2].data = [];
       }
 
-      // Combined fit line (all points)
+      // Weighted fit line
       const allPoints = [
-        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2 })),
-        ...state.expPoints.map(p => ({ x: p.I, y: p.T2 }))
+        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2, weight: 1 })),
+        ...state.expPoints.map(p => ({ x: p.I, y: p.T2, weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 }))
       ];
       if (allPoints.length >= 2) {
-        const fit = linearFit(allPoints);
+        const fit = weightedLinearFit(allPoints);
         if (fit.valid) {
           const minX = Math.min(...allPoints.map(p => p.x));
           const maxX = Math.max(...allPoints.map(p => p.x));
@@ -525,28 +573,110 @@
       }
 
       chart.update('none');
+      updateResidualsChart();
     }
 
-    // ========== Linear Regression Helper ==========
+    // ========== Weighted Linear Regression ==========
+    function weightedLinearFit(points) {
+      // points: {x, y, weight}
+      const n = points.length;
+      let sumW = 0, sumWX = 0, sumWY = 0, sumWXY = 0, sumWXX = 0;
+      for (const p of points) {
+        const w = p.weight || 1;
+        sumW += w;
+        sumWX += w * p.x;
+        sumWY += w * p.y;
+        sumWXY += w * p.x * p.y;
+        sumWXX += w * p.x * p.x;
+      }
+      const denom = sumW * sumWXX - sumWX * sumWX;
+      if (denom === 0) return { valid: false };
+      const slope = (sumW * sumWXY - sumWX * sumWY) / denom;
+      const intercept = (sumWXX * sumWY - sumWX * sumWXY) / denom;
+
+      // Weighted R²
+      const yMeanW = sumWY / sumW;
+      let ssTot = 0, ssRes = 0;
+      for (const p of points) {
+        const w = p.weight || 1;
+        const pred = slope * p.x + intercept;
+        ssTot += w * (p.y - yMeanW) ** 2;
+        ssRes += w * (p.y - pred) ** 2;
+      }
+      const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+
+      // Standard errors (weighted)
+      const sigma2 = ssRes / (n - 2);
+      const seSlope = Math.sqrt(sigma2 * sumW / denom);
+      const seIntercept = Math.sqrt(sigma2 * sumWXX / denom);
+
+      // Chi-squared
+      let chi2 = 0;
+      for (const p of points) {
+        const pred = slope * p.x + intercept;
+        const sigmaY = p.weight ? 1 / Math.sqrt(p.weight) : Math.sqrt(sigma2);
+        chi2 += ((p.y - pred) / sigmaY) ** 2;
+      }
+      const dof = n - 2;
+      const reducedChi2 = dof > 0 ? chi2 / dof : NaN;
+
+      return { valid: true, slope, intercept, r2, seSlope, seIntercept, chi2, reducedChi2, dof };
+    }
+
+    // ========== Standard Linear Regression (for simulation) ==========
     function linearFit(points) {
       const n = points.length;
       const sumX = points.reduce((s, p) => s + p.x, 0);
       const sumY = points.reduce((s, p) => s + p.y, 0);
       const sumXY = points.reduce((s, p) => s + p.x * p.y, 0);
       const sumXX = points.reduce((s, p) => s + p.x * p.x, 0);
-      
       const denom = n * sumXX - sumX * sumX;
       if (denom === 0) return { valid: false };
-      
       const slope = (n * sumXY - sumX * sumY) / denom;
       const intercept = (sumY - slope * sumX) / n;
-      
       const yMean = sumY / n;
       const ssTot = points.reduce((s, p) => s + (p.y - yMean) ** 2, 0);
       const ssRes = points.reduce((s, p) => s + (p.y - (slope * p.x + intercept)) ** 2, 0);
       const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
-      
-      return { valid: true, slope, intercept, r2 };
+      const sigma2 = ssRes / (n - 2);
+      const seSlope = Math.sqrt(sigma2 * n / denom);
+      const seIntercept = Math.sqrt(sigma2 * sumXX / denom);
+      return { valid: true, slope, intercept, r2, seSlope, seIntercept };
+    }
+
+    // ========== Residuals Chart ==========
+    function updateResidualsChart() {
+      const expPoints = state.expPoints;
+      if (expPoints.length < 2) {
+        residualsChart.data.datasets[0].data = [];
+        residualsChart.data.datasets[1].data = [];
+        residualsChart.update('none');
+        return;
+      }
+      // Use weighted fit from all points for residuals
+      const allPoints = [
+        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2, weight: 1 })),
+        ...expPoints.map(p => ({ x: p.I, y: p.T2, weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 }))
+      ];
+      const fit = weightedLinearFit(allPoints);
+      if (!fit.valid) {
+        residualsChart.data.datasets[0].data = [];
+        residualsChart.data.datasets[1].data = [];
+        residualsChart.update('none');
+        return;
+      }
+      const residualData = expPoints.map(p => {
+        const pred = fit.slope * p.I + fit.intercept;
+        return { x: p.I, y: p.T2 - pred };
+      });
+      const minX = Math.min(...expPoints.map(p => p.I));
+      const maxX = Math.max(...expPoints.map(p => p.I));
+      residualsChart.data.datasets[0].data = residualData;
+      residualsChart.data.datasets[1].data = [
+        { x: minX, y: 0 },
+        { x: maxX, y: 0 }
+      ];
+      residualsChart.update('none');
     }
 
     // ========== Fit Info ==========
@@ -567,6 +697,7 @@
         if (fit.valid) {
           html += `T² = ${fit.slope.toFixed(4)}·I + ${fit.intercept.toFixed(4)}<br>`;
           html += `R² = ${fit.r2.toFixed(6)}<br>`;
+          html += `SE(slope) = ±${fit.seSlope.toFixed(4)}, SE(intercept) = ±${fit.seIntercept.toFixed(4)}<br>`;
         } else {
           html += `<span class="warn">⚠ Cannot fit — all I values identical</span><br>`;
         }
@@ -580,24 +711,74 @@
         simEl.innerHTML = html;
       }
 
-      // Experimental fit
-      const expEl = document.getElementById('expFitInfo');
-      const expPoints = state.expPoints.map(p => ({ x: p.I, y: p.T2 }));
+      // Experimental fit tabs
+      updateExpFitTab();
+    }
+
+    function updateExpFitTab() {
+      const expPoints = state.expPoints;
       if (expPoints.length < 2) {
-        expEl.style.display = 'none';
+        document.getElementById('exp-tab-fit').innerHTML = '<span class="warn">Need ≥2 points for fit</span>';
+        document.getElementById('exp-tab-errors').innerHTML = '<span class="warn">Need ≥2 points for error analysis</span>';
+        return;
+      }
+
+      // Weighted fit using experimental points only
+      const expPointsWeighted = expPoints.map(p => ({ 
+        x: p.I, y: p.T2, 
+        weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 
+      }));
+      const fit = weightedLinearFit(expPointsWeighted);
+
+      // --- Fit Results Tab ---
+      const fitEl = document.getElementById('exp-tab-fit');
+      if (fit.valid) {
+        const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
+        const dk = kFromFit * (fit.seSlope / fit.slope); // Error propagation for κ
+        let html = '<strong>🔬 Weighted Experimental Fit:</strong><br>';
+        html += `T² = (${fit.slope.toFixed(4)} ± ${fit.seSlope.toFixed(4)})·I + (${fit.intercept.toFixed(4)} ± ${fit.seIntercept.toFixed(4)})<br>`;
+        html += `R² = ${fit.r2.toFixed(6)}<br>`;
+        html += `<strong>Implied κ:</strong> ${kFromFit.toFixed(4)} ± ${dk.toFixed(4)} N·m/rad<br>`;
+        html += `<strong>χ² = ${fit.chi2.toFixed(2)},</strong> dof = ${fit.dof}, <strong>χ²/dof = ${fit.reducedChi2.toFixed(2)}</strong> `;
+        html += `<span class="${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? 'good' : 'warn'}">${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? '✓ Good fit' : '⚠ Check errors'}</span>`;
+        fitEl.innerHTML = html;
       } else {
-        const fit = linearFit(expPoints);
-        expEl.style.display = 'block';
-        let html = '<strong>🔬 Experimental Data Fit:</strong><br>';
-        if (fit.valid) {
-          const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
-          html += `T² = ${fit.slope.toFixed(4)}·I + ${fit.intercept.toFixed(4)}<br>`;
-          html += `R² = ${fit.r2.toFixed(6)}<br>`;
-          html += `<strong>Implied κ:</strong> ${kFromFit.toFixed(4)} N·m/rad`;
-        } else {
-          html += `<span class="warn">⚠ Cannot fit — all I values identical</span>`;
+        fitEl.innerHTML = '<span class="warn">⚠ Cannot fit — all I values identical</span>';
+      }
+
+      // --- Error Analysis Tab ---
+      const errEl = document.getElementById('exp-tab-errors');
+      if (fit.valid) {
+        const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
+        const dk = kFromFit * (fit.seSlope / fit.slope);
+        
+        // Also show unweighted fit for comparison
+        const unweighted = linearFit(expPoints.map(p => ({ x: p.I, y: p.T2 })));
+        
+        let html = '<strong>📐 Error Analysis:</strong><br><br>';
+        html += '<strong>Weighted Fit (errors in T²):</strong><br>';
+        html += `Slope = ${fit.slope.toFixed(4)} ± ${fit.seSlope.toFixed(4)}<br>`;
+        html += `Intercept = ${fit.intercept.toFixed(4)} ± ${fit.seIntercept.toFixed(4)}<br>`;
+        html += `κ = ${kFromFit.toFixed(4)} ± ${dk.toFixed(4)} N·m/rad<br>`;
+        html += `Relative error in κ: ${(dk/kFromFit*100).toFixed(1)}%<br><br>`;
+        
+        html += '<strong>Unweighted Fit (for comparison):</strong><br>';
+        if (unweighted.valid) {
+          const kUnw = 4 * Math.PI * Math.PI / unweighted.slope;
+          html += `Slope = ${unweighted.slope.toFixed(4)} ± ${unweighted.seSlope.toFixed(4)}<br>`;
+          html += `Intercept = ${unweighted.intercept.toFixed(4)} ± ${unweighted.seIntercept.toFixed(4)}<br>`;
+          html += `κ = ${kUnw.toFixed(4)} N·m/rad<br><br>`;
         }
-        expEl.innerHTML = html;
+        
+        html += '<strong>Error Propagation Details:</strong><br>';
+        html += `δ(T²) = 2T·δT for each point<br>`;
+        html += `Weights = 1/(δT²)² for weighted regression<br>`;
+        html += `χ² = Σ[(yᵢ - fit)²/σᵢ²] = ${fit.chi2.toFixed(2)}<br>`;
+        html += `Reduced χ² = χ²/dof = ${fit.reducedChi2.toFixed(2)} `;
+        html += `<span class="${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? 'good' : 'warn'}">${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? '(consistent with errors)' : '(errors may be under/overestimated)'}</span>`;
+        errEl.innerHTML = html;
+      } else {
+        errEl.innerHTML = '<span class="warn">⚠ Cannot compute errors — all I values identical</span>';
       }
     }
 
@@ -629,7 +810,6 @@
       if (!state.running || state.paused) return;
       const elapsed = (now - state.lastTime) / 1000;
       state.lastTime = now;
-
       const steps = Math.max(1, Math.floor(elapsed / state.dt));
       for (let i = 0; i < steps; i++) {
         state.t += state.dt;
@@ -638,7 +818,6 @@
         state.timeHistory.push(state.t);
         state.thetaHistory.push(th);
       }
-
       drawSimulation();
       if (state.running) requestAnimationFrame(animate);
     }
@@ -648,63 +827,32 @@
       const { L, x, theta0 } = state;
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
-
-      const cx = w / 2;
-      const cy = h / 2;
+      const cx = w / 2, cy = h / 2;
       const scale = Math.min(w, h) * 0.35 / L;
-
       const theta = thetaAtTime(state.t);
-
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(theta);
-
       const rodHalfPx = (L / 2) * scale;
-      ctx.beginPath();
-      ctx.moveTo(-rodHalfPx, 0);
-      ctx.lineTo(rodHalfPx, 0);
-      ctx.strokeStyle = '#58a6ff';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.moveTo(-rodHalfPx, 0); ctx.lineTo(rodHalfPx, 0);
+      ctx.strokeStyle = '#58a6ff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.stroke();
       const brassX = rodHalfPx;
       const brassR = Math.max(12, 20 * Math.cbrt(state.m1 / 0.5));
-      ctx.beginPath();
-      ctx.arc(brassX, 0, brassR, 0, Math.PI * 2);
-      ctx.fillStyle = '#f78166';
-      ctx.fill();
-      ctx.strokeStyle = '#ffa657';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.arc(brassX, 0, brassR, 0, Math.PI * 2);
+      ctx.fillStyle = '#f78166'; ctx.fill();
+      ctx.strokeStyle = '#ffa657'; ctx.lineWidth = 2; ctx.stroke();
       const plasticX = -rodHalfPx;
       const plasticR = Math.max(10, 18 * Math.cbrt(state.m2 / 0.1));
-      ctx.beginPath();
-      ctx.arc(plasticX, 0, plasticR, 0, Math.PI * 2);
-      ctx.fillStyle = '#7ee787';
-      ctx.fill();
-      ctx.strokeStyle = '#a5f79d';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.arc(plasticX, 0, plasticR, 0, Math.PI * 2);
+      ctx.fillStyle = '#7ee787'; ctx.fill();
+      ctx.strokeStyle = '#a5f79d'; ctx.lineWidth = 2; ctx.stroke();
       const axisPx = x * scale;
-      ctx.beginPath();
-      ctx.moveTo(axisPx, -14);
-      ctx.lineTo(axisPx, 14);
-      ctx.strokeStyle = '#a371f7';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(axisPx, 0, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#a371f7';
-      ctx.fill();
-
+      ctx.beginPath(); ctx.moveTo(axisPx, -14); ctx.lineTo(axisPx, 14);
+      ctx.strokeStyle = '#a371f7'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(axisPx, 0, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#a371f7'; ctx.fill();
       ctx.restore();
-
-      ctx.font = '14px monospace';
-      ctx.fillStyle = '#8b949e';
-      ctx.textAlign = 'left';
+      ctx.font = '14px monospace'; ctx.fillStyle = '#8b949e'; ctx.textAlign = 'left';
       ctx.fillText(`θ = ${theta.toFixed(3)} rad`, 12, 24);
       ctx.fillText(`t = ${state.t.toFixed(1)} / ${state.dur}s`, 12, 44);
       ctx.fillText(`T = ${state.T.toFixed(2)} s`, 12, 64);
