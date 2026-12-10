@@ -379,14 +379,25 @@
       const sumXY = state.dataPoints.reduce((s, p) => s + p.I * p.T2, 0);
       const sumXX = state.dataPoints.reduce((s, p) => s + p.I * p.I, 0);
       
-      const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
-      const intercept = (sumY - slope * sumX) / n;
+      const denom = n * sumXX - sumX * sumX;
+      let slope, intercept, r2, validFit = true;
       
-      // R²
-      const yMean = sumY / n;
-      const ssTot = state.dataPoints.reduce((s, p) => s + (p.T2 - yMean) ** 2, 0);
-      const ssRes = state.dataPoints.reduce((s, p) => s + (p.T2 - (slope * p.I + intercept)) ** 2, 0);
-      const r2 = 1 - ssRes / ssTot;
+      if (denom === 0) {
+        // All I values are identical - can't fit a line
+        validFit = false;
+        slope = NaN;
+        intercept = NaN;
+        r2 = NaN;
+      } else {
+        slope = (n * sumXY - sumX * sumY) / denom;
+        intercept = (sumY - slope * sumX) / n;
+        
+        // R²
+        const yMean = sumY / n;
+        const ssTot = state.dataPoints.reduce((s, p) => s + (p.T2 - yMean) ** 2, 0);
+        const ssRes = state.dataPoints.reduce((s, p) => s + (p.T2 - (slope * p.I + intercept)) ** 2, 0);
+        r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+      }
 
       // Theoretical slope
       const kVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
@@ -396,12 +407,25 @@
       }
 
       el.style.display = 'block';
-      let html = `<strong>Linear Fit:</strong> T² = ${slope.toFixed(4)}·I + ${intercept.toFixed(4)}<br>`;
-      html += `<strong>R² = ${r2.toFixed(6)}</strong><br>`;
+      let html = '';
+      if (validFit && !isNaN(slope)) {
+        html += `<strong>Linear Fit:</strong> T² = ${slope.toFixed(4)}·I + ${intercept.toFixed(4)}<br>`;
+        html += `<strong>R² = ${r2.toFixed(6)}</strong><br>`;
+      } else {
+        html += `<span class="warn">⚠ Cannot fit line — all I values are identical</span><br>`;
+        html += `<strong>R² = N/A</strong><br>`;
+      }
+      
       if (theorySlope !== null) {
-        const error = Math.abs((slope - theorySlope) / theorySlope * 100);
         html += `<strong>Theory:</strong> T² = ${theorySlope.toFixed(4)}·I (κ = ${state.dataPoints[0].k.toFixed(3)})<br>`;
-        html += `<span class="${error < 5 ? 'good' : 'warn'}">Slope error: ${error.toFixed(2)}%</span>`;
+        if (validFit && !isNaN(slope) && theorySlope !== 0) {
+          const error = Math.abs((slope - theorySlope) / theorySlope * 100);
+          html += `<span class="${error < 5 ? 'good' : 'warn'}">Slope error: ${error.toFixed(2)}%</span>`;
+        } else if (!validFit || isNaN(slope)) {
+          html += `<span class="warn">Slope error: N/A (need varying I values)</span>`;
+        } else {
+          html += `<span class="warn">Slope error: N/A</span>`;
+        }
       } else {
         html += `<span class="warn">⚠ Multiple κ values — theory line not shown</span>`;
       }
