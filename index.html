@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Torsional Oscillation in Space - Rotational Dynamics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0; padding: 20px; background: #0d1117; color: #e6edf3;
+      min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    h1 { text-align: center; margin-bottom: 10px; font-size: 1.8rem; }
+    .subtitle { text-align: center; color: #8b949e; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 20px;
+    }
+    .panel h2 { margin-top: 0; font-size: 1.2rem; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 10px; }
+    .controls { display: flex; flex-direction: column; gap: 16px; }
+    .control-group { display: flex; flex-direction: column; gap: 6px; }
+    .control-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    label { font-size: 0.9rem; color: #8b949e; }
+    input[type="range"] { flex: 1; min-width: 150px; accent-color: #58a6ff; }
+    input[type="number"] { width: 80px; padding: 6px 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; }
+    .value-display { font-family: monospace; color: #a5d6ff; min-width: 60px; }
+    .simulation-canvas { width: 100%; height: 300px; background: #0d1117; border-radius: 8px; display: block; }
+    .chart-container { position: relative; height: 300px; }
+    .equation-box {
+      background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 16px;
+      font-family: 'Times New Roman', serif; font-size: 1.1rem; line-height: 1.8;
+      overflow-x: auto;
+    }
+    .equation-box .var { color: #f78166; }
+    .equation-box .const { color: #7ee787; }
+    .btn {
+      background: #238636; border: none; color: white; padding: 10px 20px;
+      border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #2ea043; }
+    .btn:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+    .stat { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; text-align: center; }
+    .stat-value { font-size: 1.5rem; font-weight: bold; color: #a5d6ff; }
+    .stat-label { font-size: 0.8rem; color: #8b949e; margin-top: 4px; }
+    .legend { display: flex; gap: 20px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+    .legend-color { width: 16px; height: 16px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🪐 Torsional Oscillation in Space</h1>
+    <p class="subtitle">Rotational dynamics governed by mass distribution — no gravity, pure inertia & torsion</p>
+
+    <div class="grid">
+      <!-- Left: Controls & Simulation -->
+      <div class="panel">
+        <h2>⚙️ Parameters</h2>
+        <div class="controls">
+          <div class="control-group">
+            <label>Rod Length <span id="val-L" class="value-display">1.00</span> m</label>
+            <input type="range" id="L" min="0.5" max="3" step="0.1" value="1.0">
+          </div>
+          <div class="control-group">
+            <label>Axis Position <span id="val-x" class="value-display">0.00</span> m (from center)</label>
+            <input type="range" id="x" min="-0.5" max="0.5" step="0.01" value="0.0">
+          </div>
+          <div class="control-group">
+            <label>Brass Mass <span id="val-m1" class="value-display">0.50</span> kg</label>
+            <input type="range" id="m1" min="0.1" max="2" step="0.05" value="0.5">
+          </div>
+          <div class="control-group">
+            <label>Plastic Mass <span id="val-m2" class="value-display">0.10</span> kg</label>
+            <input type="range" id="m2" min="0.02" max="0.5" step="0.01" value="0.1">
+          </div>
+          <div class="control-group">
+            <label>Rod Mass <span id="val-mr" class="value-display">0.20</span> kg</label>
+            <input type="range" id="mr" min="0" max="1" step="0.05" value="0.2">
+          </div>
+          <div class="control-group">
+            <label>Torsional κ <span id="val-k" class="value-display">0.10</span> N·m/rad</label>
+            <input type="range" id="k" min="0.01" max="2" step="0.01" value="0.1">
+          </div>
+          <div class="control-group">
+            <label>Initial Angle <span id="val-theta0" class="value-display">0.50</span> rad</label>
+            <input type="range" id="theta0" min="0.1" max="1.5" step="0.05" value="0.5">
+          </div>
+          <div class="control-group">
+            <label>Sim Duration <span id="val-dur" class="value-display">20.0</span> s</label>
+            <input type="range" id="dur" min="5" max="60" step="5" value="20">
+          </div>
+          <button class="btn" id="btn-start" onclick="startSimulation()">▶ Start / Restart</button>
+          <button class="btn" id="btn-pause" onclick="togglePause()" disabled>⏸ Pause</button>
+        </div>
+
+        <h2 style="margin-top: 24px;">🎬 Simulation</h2>
+        <canvas class="simulation-canvas" id="simCanvas" width="800" height="300"></canvas>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-color" style="background:#f78166"></div> Brass (heavy)</div>
+          <div class="legend-item"><div class="legend-color" style="background:#7ee787"></div> Plastic (light)</div>
+          <div class="legend-item"><div class="legend-color" style="background:#58a6ff"></div> Rod</div>
+          <div class="legend-item"><div class="legend-color" style="background:#a371f7"></div> Axis</div>
+        </div>
+      </div>
+
+      <!-- Right: Graph & Equation -->
+      <div class="panel">
+        <h2>📈 Angular Displacement θ(t)</h2>
+        <div class="chart-container">
+          <canvas id="chart"></canvas>
+        </div>
+
+        <h2 style="margin-top: 24px;">📐 Governing Equations</h2>
+        <div class="equation-box">
+          <div><strong>Moment of Inertia:</strong></div>
+          <div>I = m₁·(L/2 − x)² + m₂·(L/2 + x)² + ⅙·mᵣ·L² + mᵣ·x²</div>
+          <div style="margin-top: 12px;"><strong>Equation of Motion:</strong></div>
+          <div>I·θ̈ + κ·θ = 0</div>
+          <div style="margin-top: 12px;"><strong>Solution (SHM):</strong></div>
+          <div>θ(t) = θ₀·cos(ωt)  where  ω = √(κ/I)</div>
+          <div style="margin-top: 12px;"><strong>Period:</strong></div>
+          <div>T = 2π·√(I/κ)  →  T² = (4π²/κ)·I  <span class="const">← your equation</span></div>
+        </div>
+
+        <h2 style="margin-top: 24px;">📊 Computed Values</h2>
+        <div class="stats" id="stats">
+          <div class="stat"><div class="stat-value" id="stat-I">—</div><div class="stat-label">Moment of Inertia I (kg·m²)</div></div>
+          <div class="stat"><div class="stat-value" id="stat-omega">—</div><div class="stat-label">Angular Freq ω (rad/s)</div></div>
+          <div class="stat"><div class="stat-value" id="stat-T">—</div><div class="stat-label">Period T (s)</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========== State ==========
+    const state = {
+      L: 1.0, x: 0.0, m1: 0.5, m2: 0.1, mr: 0.2, k: 0.1, theta0: 0.5, dur: 20,
+      running: false, paused: false, t: 0, dt: 0.02,
+      I: 0, omega: 0, T: 0,
+      thetaHistory: [], timeHistory: [],
+      animId: null, lastTime: 0
+    };
+
+    // ========== DOM ==========
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const chartCtx = document.getElementById('chart').getContext('2d');
+
+    // Chart.js setup
+    const chart = new Chart(chartCtx, {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'θ(t) [rad]', data: [], borderColor: '#a5d6ff', borderWidth: 2, pointRadius: 0, tension: 0.1 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { title: { display: true, text: 'Time (s)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' } },
+          y: { title: { display: true, text: 'θ (rad)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' } }
+        },
+        plugins: { legend: { display: false }, title: { display: false } },
+        animation: { duration: 0 }
+      }
+    });
+
+    // ========== Physics ==========
+    function computeInertia() {
+      const { L, x, m1, m2, mr } = state;
+      const halfL = L / 2;
+      // masses at ends
+      const r1 = halfL - x; // brass at +L/2
+      const r2 = halfL + x; // plastic at -L/2
+      const I_masses = m1 * r1 * r1 + m2 * r2 * r2;
+      // rod about axis (parallel axis: I_cm + m*d^2, I_cm = 1/12 m L^2 for rod about center)
+      const I_rod_cm = (1/12) * mr * L * L;
+      const I_rod = I_rod_cm + mr * x * x;
+      return I_masses + I_rod;
+    }
+
+    function updatePhysics() {
+      state.I = computeInertia();
+      state.omega = Math.sqrt(state.k / state.I);
+      state.T = 2 * Math.PI / state.omega;
+    }
+
+    function thetaAtTime(t) {
+      return state.theta0 * Math.cos(state.omega * t);
+    }
+
+    // ========== UI Sync ==========
+    function bindSlider(id, valId, parser = parseFloat, formatter = v => v.toFixed(2)) {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        state[id] = parser(el.value);
+        valEl.textContent = formatter(state[id]);
+        if (!state.running) { updatePhysics(); updateStats(); }
+      });
+    }
+    bindSlider('L', 'val-L');
+    bindSlider('x', 'val-x');
+    bindSlider('m1', 'val-m1');
+    bindSlider('m2', 'val-m2');
+    bindSlider('mr', 'val-mr');
+    bindSlider('k', 'val-k');
+    bindSlider('theta0', 'val-theta0');
+    bindSlider('dur', 'val-dur', parseFloat, v => v.toFixed(1));
+
+    function updateStats() {
+      document.getElementById('stat-I').textContent = state.I.toFixed(4);
+      document.getElementById('stat-omega').textContent = state.omega.toFixed(4);
+      document.getElementById('stat-T').textContent = state.T.toFixed(2);
+    }
+
+    // ========== Simulation Animation ==========
+    function startSimulation() {
+      updatePhysics();
+      state.running = true;
+      state.paused = false;
+      state.t = 0;
+      state.thetaHistory = [];
+      state.timeHistory = [];
+      chart.data.labels = [];
+      chart.data.datasets[0].data = [];
+      chart.update();
+      document.getElementById('btn-pause').disabled = false;
+      document.getElementById('btn-pause').textContent = '⏸ Pause';
+      state.lastTime = performance.now();
+      animate(state.lastTime);
+    }
+
+    function togglePause() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      document.getElementById('btn-pause').textContent = state.paused ? '▶ Resume' : '⏸ Pause';
+      if (!state.paused) {
+        state.lastTime = performance.now();
+        animate(state.lastTime);
+      }
+    }
+
+    function animate(now) {
+      if (!state.running || state.paused) return;
+      const elapsed = (now - state.lastTime) / 1000; // seconds
+      state.lastTime = now;
+
+      // Advance simulation time
+      const steps = Math.max(1, Math.floor(elapsed / state.dt));
+      for (let i = 0; i < steps; i++) {
+        state.t += state.dt;
+        if (state.t > state.dur) { state.running = false; break; }
+        const th = thetaAtTime(state.t);
+        state.timeHistory.push(state.t);
+        state.thetaHistory.push(th);
+      }
+
+      // Update chart (downsample for performance)
+      const maxPoints = 500;
+      let labels = state.timeHistory, data = state.thetaHistory;
+      if (labels.length > maxPoints) {
+        const stride = Math.ceil(labels.length / maxPoints);
+        labels = labels.filter((_, i) => i % stride === 0);
+        data = data.filter((_, i) => i % stride === 0);
+      }
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = data;
+      chart.update('none');
+
+      drawSimulation();
+      if (state.running) requestAnimationFrame(animate);
+    }
+
+    // ========== Canvas Drawing ==========
+    function drawSimulation() {
+      const { L, x, theta0 } = state;
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Center
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = Math.min(w, h) * 0.35 / L; // pixels per meter
+
+      // Current angle
+      const theta = thetaAtTime(state.t);
+
+      // Draw rod (rotated)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(theta);
+
+      // Rod
+      const rodHalfPx = (L / 2) * scale;
+      ctx.beginPath();
+      ctx.moveTo(-rodHalfPx, 0);
+      ctx.lineTo(rodHalfPx, 0);
+      ctx.strokeStyle = '#58a6ff';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Brass mass (right end, +L/2)
+      const brassX = rodHalfPx;
+      const brassR = Math.max(12, 20 * Math.cbrt(state.m1 / 0.5));
+      ctx.beginPath();
+      ctx.arc(brassX, 0, brassR, 0, Math.PI * 2);
+      ctx.fillStyle = '#f78166';
+      ctx.fill();
+      ctx.strokeStyle = '#ffa657';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Plastic mass (left end, -L/2)
+      const plasticX = -rodHalfPx;
+      const plasticR = Math.max(10, 18 * Math.cbrt(state.m2 / 0.1));
+      ctx.beginPath();
+      ctx.arc(plasticX, 0, plasticR, 0, Math.PI * 2);
+      ctx.fillStyle = '#7ee787';
+      ctx.fill();
+      ctx.strokeStyle = '#a5f79d';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Axis marker
+      const axisPx = x * scale;
+      ctx.beginPath();
+      ctx.moveTo(axisPx, -14);
+      ctx.lineTo(axisPx, 14);
+      ctx.strokeStyle = '#a371f7';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Axis pin
+      ctx.beginPath();
+      ctx.arc(axisPx, 0, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#a371f7';
+      ctx.fill();
+
+      ctx.restore();
+
+      // Info overlay
+      ctx.font = '14px monospace';
+      ctx.fillStyle = '#8b949e';
+      ctx.textAlign = 'left';
+      ctx.fillText(`θ = ${theta.toFixed(3)} rad`, 12, 24);
+      ctx.fillText(`t = ${state.t.toFixed(1)} / ${state.dur}s`, 12, 44);
+      ctx.fillText(`T = ${state.T.toFixed(2)} s`, 12, 64);
+    }
+
+    // Initial draw
+    updatePhysics();
+    updateStats();
+    drawSimulation();
+  </script>
+</body>
+</html>
