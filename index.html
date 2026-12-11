@@ -7,262 +7,429 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-error-bars"></script>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --bg: #0b0f14;
+      --bg-elevated: #111820;
+      --bg-card: #161d26;
+      --border: #253040;
+      --border-light: #2d3a4d;
+      --text: #e8edf2;
+      --text-muted: #7d8a9c;
+      --text-dim: #5a6778;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-light: #dbeafe;
+      --success: #10b981;
+      --success-light: #d1fae5;
+      --warning: #f59e0b;
+      --warning-light: #fef3c7;
+      --danger: #ef4444;
+      --danger-light: #fee2e2;
+      --purple: #8b5cf6;
+      --orange: #f97316;
+      --shadow: 0 4px 12px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.2);
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --transition: 0.15s ease;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      margin: 0; padding: 20px; background: #0d1117; color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 1400px; margin: 0 auto; }
-    h1 { text-align: center; margin-bottom: 10px; font-size: 1.8rem; }
-    .subtitle { text-align: center; color: #8b949e; margin-bottom: 20px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
-    .panel {
-      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
-      padding: 20px;
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
     }
-    .panel h2 { margin-top: 0; font-size: 1.2rem; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 10px; }
+
+    /* Header */
+    .page-header {
+      text-align: center;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-title {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--text) 0%, var(--primary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .page-subtitle {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-top: 8px;
+      font-weight: 400;
+    }
+
+    /* Grid Layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1000px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+    .card-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-header h2::before {
+      content: '';
+      width: 4px;
+      height: 18px;
+      background: var(--primary);
+      border-radius: 2px;
+    }
+    .card-body { padding: 20px; }
+
+    /* Controls */
     .controls { display: flex; flex-direction: column; gap: 16px; }
-    .control-group { display: flex; flex-direction: column; gap: 6px; }
-    .control-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    label { font-size: 0.9rem; color: #8b949e; }
-    input[type="range"] { flex: 1; min-width: 150px; accent-color: #58a6ff; }
-    input[type="number"] { width: 80px; padding: 6px 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; }
-    .value-display { font-family: monospace; color: #a5d6ff; min-width: 60px; }
-    .simulation-canvas { width: 100%; height: 300px; background: #0d1117; border-radius: 8px; display: block; }
-    .chart-container { position: relative; height: 300px; }
-    .equation-box {
-      background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 16px;
-      font-family: 'Times New Roman', serif; font-size: 1.1rem; line-height: 1.8;
-      overflow-x: auto;
-    }
-    .equation-box .var { color: #f78166; }
-    .equation-box .const { color: #7ee787; }
+    .control-group { display: flex; flex-direction: column; gap: 8px; }
+    .control-label-row { display: flex; justify-content: space-between; align-items: center; }
+    .control-label { font-size: 0.825rem; font-weight: 500; color: var(--text-muted); }
+    .control-value { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.875rem; color: var(--primary); background: var(--bg); padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-light); min-width: 64px; text-align: right; }
+    .slider { width: 100%; accent-color: var(--primary); height: 6px; border-radius: 3px; cursor: pointer; }
+    .slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); border: 3px solid var(--bg-card); box-shadow: var(--shadow-sm); cursor: pointer; transition: transform var(--transition); }
+    .slider::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .slider::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--primary); border: 3px solid var(--bg-card); box-shadow: var(--shadow-sm); cursor: pointer; }
+
+    /* Buttons */
     .btn {
-      background: #238636; border: none; color: white; padding: 10px 20px;
-      border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: 600;
-      transition: background 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
     }
-    .btn:hover { background: #2ea043; }
-    .btn:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
-    .btn-secondary { background: #1f6feb; }
-    .btn-secondary:hover { background: #388bfd; }
-    .btn-danger { background: #da3633; }
-    .btn-danger:hover { background: #f85149; }
-    .btn-outline { background: transparent; border: 1px solid #30363d; color: #e6edf3; }
-    .btn-outline:hover { background: #30363d; }
-    .btn-outline.active { background: #1f6feb; border-color: #1f6feb; color: white; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
-    .stat { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; text-align: center; }
-    .stat-value { font-size: 1.5rem; font-weight: bold; color: #a5d6ff; }
-    .stat-label { font-size: 0.8rem; color: #8b949e; margin-top: 4px; }
-    .legend { display: flex; gap: 20px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
-    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
-    .legend-color { width: 16px; height: 16px; border-radius: 4px; }
-    .data-controls { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-    .data-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; }
-    .data-table th, .data-table td { padding: 8px; text-align: center; border: 1px solid #30363d; }
-    .data-table th { background: #0d1117; color: #58a6ff; }
-    .data-table tr:nth-child(even) { background: #0d1117; }
-    .fit-info { margin-top: 12px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; font-family: monospace; font-size: 0.85rem; }
-    .fit-info .good { color: #7ee787; }
-    .fit-info .warn { color: #d29922; }
-    .fit-info .error { color: #f85149; }
-    .require-note { color: #8b949e; font-size: 0.85rem; margin-top: 8px; }
-    .mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #30363d; padding-bottom: 8px; }
-    .mode-tab { flex: 1; text-align: center; }
-    .input-form { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 12px; margin-top: 16px; align-items: end; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .btn-secondary { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg); border-color: var(--border-light); }
+    .btn-danger { background: var(--danger-light); color: var(--danger); border: 1px solid transparent; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); color: white; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled) { background: var(--bg-elevated); color: var(--text); border-color: var(--border-light); }
+    .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Simulation Canvas */
+    .simulation-wrapper { position: relative; }
+    .simulation-canvas { width: 100%; height: 300px; display: block; background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-muted); }
+    .legend-swatch { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+
+    /* Mode Tabs */
+    .mode-tabs { display: flex; gap: 4px; background: var(--bg-elevated); border-radius: var(--radius-sm); padding: 4px; }
+    .mode-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); background: transparent; border: none; border-radius: calc(var(--radius-sm) - 2px); cursor: pointer; transition: all var(--transition); }
+    .mode-tab:hover { color: var(--text); background: var(--bg); }
+    .mode-tab.active { color: white; background: var(--primary); box-shadow: var(--shadow-sm); }
+
+    /* Input Form */
+    .input-form { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 20px; }
     @media (max-width: 900px) { .input-form { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 600px) { .input-form { grid-template-columns: 1fr; } }
-    .input-group { display: flex; flex-direction: column; gap: 4px; }
-    .input-group label { font-size: 0.75rem; color: #8b949e; }
-    .input-group input { padding: 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; }
-    .exp-table { font-size: 0.75rem; }
-    .exp-table th, .exp-table td { padding: 6px; }
-    .section-divider { margin: 20px 0; padding-top: 16px; border-top: 1px solid #30363d; }
-    .residuals-container { margin-top: 16px; height: 150px; }
-    .error-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
-    .error-stat { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; }
-    .error-stat-label { font-size: 0.7rem; color: #8b949e; }
-    .error-stat-value { font-size: 1rem; font-weight: bold; color: #a5d6ff; font-family: monospace; }
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
-    .tab-btn { padding: 8px 16px; background: transparent; border: 1px solid #30363d; color: #e6edf3; border-radius: 6px 6px 0 0; cursor: pointer; font-size: 0.85rem; }
-    .tab-btn:hover { background: #30363d; }
-    .tab-btn.active { background: #1f6feb; border-color: #1f6feb; color: white; }
-    .tab-panel { border: 1px solid #30363d; border-radius: 0 0 8px 8px; padding: 16px; margin-top: -1px; }
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .input-group label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+    .input-field { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 0.875rem; font-family: inherit; transition: border-color var(--transition), box-shadow var(--transition); }
+    .input-field:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+    .input-field::placeholder { color: var(--text-dim); }
+
+    /* Tables */
+    .table-wrapper { overflow-x: auto; margin-top: 8px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .data-table th, .data-table td { padding: 10px 12px; text-align: center; border-bottom: 1px solid var(--border); }
+    .data-table th { background: var(--bg-elevated); color: var(--text-muted); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; position: sticky; top: 0; }
+    .data-table tbody tr { transition: background var(--transition); }
+    .data-table tbody tr:hover { background: var(--bg-elevated); }
+    .data-table tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+    .data-table td { color: var(--text); font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.8rem; }
+    .data-table td:first-child { color: var(--text-dim); font-weight: 500; }
+    .btn-table { padding: 6px 10px; font-size: 0.7rem; min-width: 32px; }
+
+    /* Chart Container */
+    .chart-container { height: 320px; position: relative; }
+    .chart-container.small { height: 180px; }
+
+    /* Fit Info / Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+    @media (max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
+    .stat-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; transition: transform var(--transition), box-shadow var(--transition); }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); font-family: 'JetBrains Mono', 'Fira Code', monospace; line-height: 1.2; }
+    .stat-label { font-size: 0.7rem; font-weight: 500; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 6px; }
+
+    .fit-info { margin-top: 16px; padding: 16px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.8rem; line-height: 1.7; color: var(--text-muted); }
+    .fit-info strong { color: var(--text); }
+    .fit-info .good { color: var(--success); }
+    .fit-info .warn { color: var(--warning); }
+    .fit-info .error { color: var(--danger); }
+    .fit-info .highlight { color: var(--primary); }
+
+    .require-note { font-size: 0.8rem; color: var(--text-dim); margin-top: 8px; padding: 10px 12px; background: var(--bg-elevated); border-radius: var(--radius-sm); border-left: 3px solid var(--primary); }
+
+    /* Tabbed Experimental Content */
+    .exp-tabs { display: flex; gap: 4px; margin-bottom: 16px; background: var(--bg-elevated); border-radius: var(--radius-sm); padding: 4px; }
+    .exp-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; font-size: 0.775rem; font-weight: 500; color: var(--text-muted); background: transparent; border: none; border-radius: calc(var(--radius-sm) - 2px); cursor: pointer; transition: all var(--transition); }
+    .exp-tab:hover { color: var(--text); background: var(--bg); }
+    .exp-tab.active { color: white; background: var(--purple); box-shadow: var(--shadow-sm); }
+    .exp-tab-panel { border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); padding: 16px; background: var(--bg-elevated); }
+    .exp-tab-content { display: none; }
+    .exp-tab-content.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Section Divider */
+    .divider { height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); margin: 28px 0; }
+
+    /* Equation Box */
+    .equation-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      font-family: 'Times New Roman', Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 2;
+      overflow-x: auto;
+      color: var(--text-muted);
+    }
+    .equation-box strong { color: var(--text); font-family: inherit; }
+    .equation-box .var { color: var(--orange); font-weight: 600; }
+    .equation-box .const { color: var(--success); font-weight: 600; }
+    .equation-box .eq { display: block; margin: 8px 0; }
+    .equation-box .eq:first-child { margin-top: 0; }
+
+    /* Point Counter */
+    .point-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 20px; font-size: 0.75rem; color: var(--text-muted); font-weight: 500; }
+    .point-badge .count { color: var(--primary); font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+
+    /* Error Stats Grid */
+    .error-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+    .error-stat { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+    .error-stat-label { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 4px; }
+    .error-stat-value { font-size: 0.95rem; font-weight: 700; color: var(--primary); font-family: 'JetBrains Mono', monospace; }
+
+    /* Footer */
+    .page-footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); text-align: center; color: var(--text-dim); font-size: 0.8rem; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🪐 Torsional Oscillation in Space</h1>
-    <p class="subtitle">Rotational dynamics governed by mass distribution — no gravity, pure inertia & torsion</p>
+    <header class="page-header">
+      <h1 class="page-title">Torsional Oscillation in Space</h1>
+      <p class="page-subtitle">Rotational dynamics governed by mass distribution — no gravity, pure inertia &amp; torsion</p>
+    </header>
 
     <div class="grid">
-      <!-- Left: Controls & Simulation -->
-      <div class="panel">
-        <h2>⚙️ Parameters</h2>
-        <div class="controls">
-          <div class="control-group">
-            <label>Rod Length <span id="val-L" class="value-display">1.00</span> m</label>
-            <input type="range" id="L" min="0.5" max="3" step="0.1" value="1.0">
+      <!-- Left Column: Parameters & Simulation -->
+      <div>
+        <section class="card" style="margin-bottom: 24px;">
+          <div class="card-header"><h2>Parameters</h2></div>
+          <div class="card-body controls">
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Rod Length</span><span class="control-value" id="val-L">1.00 m</span></div>
+              <input type="range" class="slider" id="L" min="0.5" max="3" step="0.1" value="1.0">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Axis Position</span><span class="control-value" id="val-x">0.00 m</span></div>
+              <input type="range" class="slider" id="x" min="-0.5" max="0.5" step="0.01" value="0.0">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Brass Mass (heavy)</span><span class="control-value" id="val-m1">0.50 kg</span></div>
+              <input type="range" class="slider" id="m1" min="0.1" max="2" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Plastic Mass (light)</span><span class="control-value" id="val-m2">0.10 kg</span></div>
+              <input type="range" class="slider" id="m2" min="0.02" max="0.5" step="0.01" value="0.1">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Rod Mass</span><span class="control-value" id="val-mr">0.20 kg</span></div>
+              <input type="range" class="slider" id="mr" min="0" max="1" step="0.05" value="0.2">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Torsional κ</span><span class="control-value" id="val-k">0.10 N·m/rad</span></div>
+              <input type="range" class="slider" id="k" min="0.01" max="2" step="0.01" value="0.1">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Initial Angle</span><span class="control-value" id="val-theta0">0.50 rad</span></div>
+              <input type="range" class="slider" id="theta0" min="0.1" max="1.5" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+              <div class="control-label-row"><span class="control-label">Sim Duration</span><span class="control-value" id="val-dur">20.0 s</span></div>
+              <input type="range" class="slider" id="dur" min="5" max="60" step="5" value="20">
+            </div>
+            <div class="btn-group" style="margin-top: 8px;">
+              <button class="btn btn-primary" id="btn-start" onclick="startSimulation()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21"></polygon></svg> Start / Restart</button>
+              <button class="btn btn-secondary" id="btn-pause" onclick="togglePause()" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause</button>
+            </div>
           </div>
-          <div class="control-group">
-            <label>Axis Position <span id="val-x" class="value-display">0.00</span> m (from center)</label>
-            <input type="range" id="x" min="-0.5" max="0.5" step="0.01" value="0.0">
-          </div>
-          <div class="control-group">
-            <label>Brass Mass <span id="val-m1" class="value-display">0.50</span> kg</label>
-            <input type="range" id="m1" min="0.1" max="2" step="0.05" value="0.5">
-          </div>
-          <div class="control-group">
-            <label>Plastic Mass <span id="val-m2" class="value-display">0.10</span> kg</label>
-            <input type="range" id="m2" min="0.02" max="0.5" step="0.01" value="0.1">
-          </div>
-          <div class="control-group">
-            <label>Rod Mass <span id="val-mr" class="value-display">0.20</span> kg</label>
-            <input type="range" id="mr" min="0" max="1" step="0.05" value="0.2">
-          </div>
-          <div class="control-group">
-            <label>Torsional κ <span id="val-k" class="value-display">0.10</span> N·m/rad</label>
-            <input type="range" id="k" min="0.01" max="2" step="0.01" value="0.1">
-          </div>
-          <div class="control-group">
-            <label>Initial Angle <span id="val-theta0" class="value-display">0.50</span> rad</label>
-            <input type="range" id="theta0" min="0.1" max="1.5" step="0.05" value="0.5">
-          </div>
-          <div class="control-group">
-            <label>Sim Duration <span id="val-dur" class="value-display">20.0</span> s</label>
-            <input type="range" id="dur" min="5" max="60" step="5" value="20">
-          </div>
-          <button class="btn" id="btn-start" onclick="startSimulation()">▶ Start / Restart</button>
-          <button class="btn" id="btn-pause" onclick="togglePause()" disabled>⏸ Pause</button>
-        </div>
+        </section>
 
-        <h2 style="margin-top: 24px;">🎬 Simulation</h2>
-        <canvas class="simulation-canvas" id="simCanvas" width="800" height="300"></canvas>
-        <div class="legend">
-          <div class="legend-item"><div class="legend-color" style="background:#f78166"></div> Brass (heavy)</div>
-          <div class="legend-item"><div class="legend-color" style="background:#7ee787"></div> Plastic (light)</div>
-          <div class="legend-item"><div class="legend-color" style="background:#58a6ff"></div> Rod</div>
-          <div class="legend-item"><div class="legend-color" style="background:#a371f7"></div> Axis</div>
-        </div>
+        <section class="card">
+          <div class="card-header"><h2>Simulation</h2></div>
+          <div class="card-body" style="padding: 0;">
+            <canvas class="simulation-canvas" id="simCanvas" width="800" height="300"></canvas>
+          </div>
+          <div class="card-body legend" style="padding: 16px 20px; background: var(--bg-elevated);">
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--orange);"></span> Brass (heavy)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--success);"></span> Plastic (light)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--primary);"></span> Rod</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--purple);"></span> Axis</span>
+          </div>
+        </section>
       </div>
 
-      <!-- Right: Graph & Data -->
-      <div class="panel">
-        <div class="mode-tabs">
-          <button class="btn btn-outline active" id="tab-sim" onclick="switchMode('simulation')">🧮 Simulation Mode</button>
-          <button class="btn btn-outline" id="tab-exp" onclick="switchMode('experimental')">🔬 Experimental Data</button>
-        </div>
-
-        <!-- Simulation Mode Content -->
-        <div id="panel-sim" class="tab-content active">
-          <h2>📈 T² vs I Data Collection</h2>
-          <p class="require-note">Adjust parameters, then click <strong>"Record Point"</strong> to capture (I, T²). Need ≥2 points for fit line.</p>
-          
-          <div class="chart-container">
-            <canvas id="chart"></canvas>
+      <!-- Right Column: Graph & Data -->
+      <div>
+        <section class="card" style="margin-bottom: 24px;">
+          <div class="card-header">
+            <div class="mode-tabs">
+              <button class="mode-tab active" id="tab-sim" onclick="switchMode('simulation')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg> Simulation Mode</button>
+              <button class="mode-tab" id="tab-exp" onclick="switchMode('experimental')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg> Experimental Data</button>
+            </div>
           </div>
 
-          <div class="data-controls">
-            <button class="btn btn-secondary" id="btn-record" onclick="recordDataPoint()">📍 Record Point</button>
-            <button class="btn btn-danger" id="btn-clear" onclick="clearDataPoints()">🗑 Clear All</button>
-            <span id="point-count" style="align-self:center; color:#8b949e; font-size:0.9rem;">Points: 0</span>
+          <!-- Simulation Mode Panel -->
+          <div id="panel-sim" class="card-body tab-content active">
+            <p class="require-note">Adjust parameters, then click <strong>Record Point</strong> to capture (I, T²). Need ≥2 points for fit line.</p>
+
+            <div class="chart-container">
+              <canvas id="chart"></canvas>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
+              <div class="btn-group">
+                <button class="btn btn-primary" onclick="recordDataPoint()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg> Record Point</button>
+                <button class="btn btn-danger" onclick="clearDataPoints()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Clear All</button>
+              </div>
+              <span class="point-badge" id="point-count">Points: <span class="count">0</span></span>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="data-table" id="dataTable">
+                <thead><tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>κ (N·m/rad)</th><th>x (m)</th><th>m₁ (kg)</th><th>m₂ (kg)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+
+            <div class="fit-info" id="fitInfo" style="display:none;"></div>
           </div>
 
-          <table class="data-table" id="dataTable">
-            <thead>
-              <tr><th>#</th><th>I (kg·m²)</th><th>T (s)</th><th>T² (s²)</th><th>κ (N·m/rad)</th><th>x (m)</th><th>m₁ (kg)</th><th>m₂ (kg)</th></tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+          <!-- Experimental Mode Panel -->
+          <div id="panel-exp" class="tab-content" style="display:none;">
+            <p class="require-note">Enter measured I, T values with uncertainties. Error bars and weighted fit computed automatically.</p>
 
-          <div class="fit-info" id="fitInfo" style="display:none;"></div>
-        </div>
+            <div class="input-form">
+              <div class="input-group"><label>I (kg·m²)</label><input type="number" class="input-field" id="exp-I" step="0.0001" placeholder="0.0125"></div>
+              <div class="input-group"><label>δI (kg·m²)</label><input type="number" class="input-field" id="exp-dI" step="0.0001" placeholder="0.0005" value="0"></div>
+              <div class="input-group"><label>T (s)</label><input type="number" class="input-field" id="exp-T" step="0.01" placeholder="2.45"></div>
+              <div class="input-group"><label>δT (s)</label><input type="number" class="input-field" id="exp-dT" step="0.01" placeholder="0.05" value="0"></div>
+              <button class="btn btn-primary" onclick="addExperimentalPoint()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Add Point</button>
+            </div>
 
-        <!-- Experimental Mode Content -->
-        <div id="panel-exp" class="tab-content" style="display:none;">
-          <h2>🔬 Experimental Data Input</h2>
-          <p class="require-note">Enter measured I, T values with uncertainties. Error bars and weighted fit will be computed automatically.</p>
-          
-          <div class="input-form">
-            <div class="input-group">
-              <label>I (kg·m²)</label>
-              <input type="number" id="exp-I" step="0.0001" placeholder="e.g. 0.0125">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+              <button class="btn btn-danger btn-sm" onclick="clearExperimentalPoints()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Clear All</button>
+              <span class="point-badge" id="exp-point-count">Experimental Points: <span class="count">0</span></span>
             </div>
-            <div class="input-group">
-              <label>δI (kg·m²)</label>
-              <input type="number" id="exp-dI" step="0.0001" placeholder="e.g. 0.0005" value="0">
-            </div>
-            <div class="input-group">
-              <label>T (s)</label>
-              <input type="number" id="exp-T" step="0.01" placeholder="e.g. 2.45">
-            </div>
-            <div class="input-group">
-              <label>δT (s)</label>
-              <input type="number" id="exp-dT" step="0.01" placeholder="e.g. 0.05" value="0">
-            </div>
-            <button class="btn btn-secondary" onclick="addExperimentalPoint()">➕ Add Point</button>
-          </div>
-          
-          <div class="data-controls">
-            <button class="btn btn-danger" onclick="clearExperimentalPoints()">🗑 Clear All Experimental</button>
-            <span id="exp-point-count" style="align-self:center; color:#8b949e; font-size:0.9rem;">Experimental Points: 0</span>
-          </div>
 
-          <table class="data-table exp-table" id="expDataTable">
-            <thead>
-              <tr><th>#</th><th>I ± δI (kg·m²)</th><th>T ± δT (s)</th><th>T² ± δT² (s²)</th><th>Action</th></tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-
-          <!-- Tabbed Fit Info -->
-          <div style="margin-top: 16px;">
-            <div style="display:flex; gap:4px;">
-              <button class="tab-btn active" onclick="switchExpTab('fit')">📊 Fit Results</button>
-              <button class="tab-btn" onclick="switchExpTab('errors')">📐 Error Analysis</button>
-              <button class="tab-btn" onclick="switchExpTab('residuals')">📉 Residuals</button>
+            <div class="table-wrapper">
+              <table class="data-table" id="expDataTable">
+                <thead><tr><th>#</th><th>I ± δI (kg·m²)</th><th>T ± δT (s)</th><th>T² ± δT² (s²)</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
             </div>
-            <div class="tab-panel">
-              <div id="exp-tab-fit" class="tab-content active"></div>
-              <div id="exp-tab-errors" class="tab-content"></div>
-              <div id="exp-tab-residuals" class="tab-content">
-                <div class="chart-container residuals-container">
-                  <canvas id="residualsChart"></canvas>
-                </div>
+
+            <div class="exp-tabs">
+              <button class="exp-tab active" onclick="switchExpTab('fit')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg> Fit Results</button>
+              <button class="exp-tab" onclick="switchExpTab('errors')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> Error Analysis</button>
+              <button class="exp-tab" onclick="switchExpTab('residuals')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg> Residuals</button>
+            </div>
+            <div class="exp-tab-panel">
+              <div id="exp-tab-fit" class="exp-tab-content active"></div>
+              <div id="exp-tab-errors" class="exp-tab-content"></div>
+              <div id="exp-tab-residuals" class="exp-tab-content">
+                <div class="chart-container small"><canvas id="residualsChart"></canvas></div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="section-divider"></div>
+        <div class="divider"></div>
 
-        <h2 style="margin-top: 24px;">📐 Governing Equations</h2>
-        <div class="equation-box">
-          <div><strong>Moment of Inertia:</strong></div>
-          <div>I = m₁·(L/2 − x)² + m₂·(L/2 + x)² + ⅙·mᵣ·L² + mᵣ·x²</div>
-          <div style="margin-top: 12px;"><strong>Equation of Motion:</strong></div>
-          <div>I·θ̈ + κ·θ = 0</div>
-          <div style="margin-top: 12px;"><strong>Solution (SHM):</strong></div>
-          <div>θ(t) = θ₀·cos(ωt)  where  ω = √(κ/I)</div>
-          <div style="margin-top: 12px;"><strong>Period:</strong></div>
-          <div>T = 2π·√(I/κ)  →  T² = (4π²/κ)·I  <span class="const">← your equation</span></div>
-          <div style="margin-top: 12px;"><strong>Error Propagation:</strong></div>
-          <div>δ(T²) = 2T·δT</div>
-          <div>δκ/κ = √[(δ(slope)/slope)² + (δ(intercept)/intercept)²] (for T² = slope·I + intercept)</div>
-        </div>
+        <section class="card" style="margin-bottom: 24px;">
+          <div class="card-header"><h2>Governing Equations</h2></div>
+          <div class="card-body equation-box">
+            <div class="eq"><strong>Moment of Inertia:</strong></div>
+            <div class="eq">I = m₁·(L/2 − x)² + m₂·(L/2 + x)² + <span class="var">⅙</span>·mᵣ·L² + mᵣ·x²</div>
+            <div class="eq"><strong>Equation of Motion:</strong></div>
+            <div class="eq">I·θ̈ + <span class="const">κ</span>·θ = 0</div>
+            <div class="eq"><strong>Solution (SHM):</strong></div>
+            <div class="eq">θ(t) = θ₀·cos(ωt)  where  ω = √(<span class="const">κ</span>/I)</div>
+            <div class="eq"><strong>Period:</strong></div>
+            <div class="eq">T = 2π·√(I/<span class="const">κ</span>)  →  T² = (4π²/<span class="const">κ</span>)·I</div>
+            <div class="eq"><strong>Error Propagation:</strong></div>
+            <div class="eq">δ(T²) = 2T·δT</div>
+            <div class="eq">δ<span class="const">κ</span>/<span class="const">κ</span> = √[(δ(slope)/slope)² + (δ(intercept)/intercept)²]</div>
+          </div>
+        </section>
 
-        <h2 style="margin-top: 24px;">📊 Current Values</h2>
-        <div class="stats" id="stats">
-          <div class="stat"><div class="stat-value" id="stat-I">—</div><div class="stat-label">Moment of Inertia I (kg·m²)</div></div>
-          <div class="stat"><div class="stat-value" id="stat-omega">—</div><div class="stat-label">Angular Freq ω (rad/s)</div></div>
-          <div class="stat"><div class="stat-value" id="stat-T">—</div><div class="stat-label">Period T (s)</div></div>
-        </div>
+        <section class="card">
+          <div class="card-header"><h2>Current Values</h2></div>
+          <div class="card-body">
+            <div class="stats-grid">
+              <div class="stat-card"><div class="stat-value" id="stat-I">—</div><div class="stat-label">Moment of Inertia I (kg·m²)</div></div>
+              <div class="stat-card"><div class="stat-value" id="stat-omega">—</div><div class="stat-label">Angular Freq ω (rad/s)</div></div>
+              <div class="stat-card"><div class="stat-value" id="stat-T">—</div><div class="stat-label">Period T (s)</div></div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
+
+    <footer class="page-footer">
+      Torsional Oscillation Simulation — Built for rotational dynamics education
+    </footer>
   </div>
 
   <script>
@@ -274,7 +441,7 @@
       thetaHistory: [], timeHistory: [],
       animId: null, lastTime: 0,
       dataPoints: [],
-      expPoints: [], // {I, dI, T, dT, T2, dT2}
+      expPoints: [],
       currentMode: 'simulation',
       currentExpTab: 'fit'
     };
@@ -285,77 +452,42 @@
     const chartCtx = document.getElementById('chart').getContext('2d');
     const residualsCtx = document.getElementById('residualsChart').getContext('2d');
 
-    // Chart.js setup - Scatter plot T² vs I with error bars
+    // Color constants for charts
+    const C_SIM = '#f97316';
+    const C_EXP = '#10b981';
+    const C_THEORY = '#3b82f6';
+    const C_FIT = '#8b5cf6';
+
+    // Chart.js - Main Chart
     const chart = new Chart(chartCtx, {
       type: 'scatter',
-      data: {
-        datasets: [
-          {
-            label: 'Simulation Points',
-            data: [],
-            backgroundColor: '#f78166',
-            borderColor: '#f78166',
-            pointRadius: 6,
-            pointHoverRadius: 8,
-            showLine: false
-          },
-          {
-            label: 'Experimental Points',
-            data: [],
-            backgroundColor: '#7ee787',
-            borderColor: '#7ee787',
-            pointRadius: 6,
-            pointHoverRadius: 8,
-            pointStyle: 'triangle',
-            showLine: false,
-            errorBars: {
-              x: { color: '#7ee787', width: 2 },
-              y: { color: '#7ee787', width: 2 }
-            }
-          },
-          {
-            label: 'Theory: T² = (4π²/κ)·I',
-            data: [],
-            borderColor: '#58a6ff',
-            borderWidth: 2,
-            borderDash: [5, 5],
-            pointRadius: 0,
-            showLine: true,
-            fill: false
-          },
-          {
-            label: 'Weighted Fit',
-            data: [],
-            borderColor: '#a371f7',
-            borderWidth: 2,
-            borderDash: [2, 2],
-            pointRadius: 0,
-            showLine: true,
-            fill: false
-          }
-        ]
-      },
+      data: { datasets: [
+        { label: 'Simulation Points', data: [], backgroundColor: C_SIM, borderColor: C_SIM, pointRadius: 7, pointHoverRadius: 9, showLine: false },
+        { label: 'Experimental Points', data: [], backgroundColor: C_EXP, borderColor: C_EXP, pointRadius: 7, pointHoverRadius: 9, pointStyle: 'triangle', showLine: false, errorBars: { x: { color: C_EXP, width: 2 }, y: { color: C_EXP, width: 2 } } },
+        { label: 'Theory: T² = (4π²/κ)·I', data: [], borderColor: C_THEORY, borderWidth: 2.5, borderDash: [8, 4], pointRadius: 0, showLine: true, fill: false },
+        { label: 'Weighted Fit', data: [], borderColor: C_FIT, borderWidth: 2.5, borderDash: [4, 4], pointRadius: 0, showLine: true, fill: false }
+      ]},
       options: {
         responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'nearest', intersect: false },
         scales: {
-          x: { title: { display: true, text: 'Moment of Inertia I (kg·m²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear', position: 'bottom' },
-          y: { title: { display: true, text: 'Period Squared T² (s²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' }
+          x: { title: { display: true, text: 'Moment of Inertia I (kg·m²)', color: '#7d8a9c', font: { size: 12, weight: '500' } }, grid: { color: '#253040', drawBorder: false }, ticks: { color: '#5a6778', font: { size: 11 } }, type: 'linear', position: 'bottom' },
+          y: { title: { display: true, text: 'Period Squared T² (s²)', color: '#7d8a9c', font: { size: 12, weight: '500' } }, grid: { color: '#253040', drawBorder: false }, ticks: { color: '#5a6778', font: { size: 11 } }, type: 'linear' }
         },
-        plugins: { 
-          legend: { display: true, labels: { color: '#e6edf3' } },
-          title: { display: false },
+        plugins: {
+          legend: { display: true, position: 'top', align: 'start', labels: { color: '#e8edf2', font: { size: 11 }, usePointStyle: true, padding: 16, pointStyle: 'circle' } },
           tooltip: {
+            backgroundColor: '#111820', titleColor: '#e8edf2', bodyColor: '#e8edf2',
+            borderColor: '#253040', borderWidth: 1, padding: 12, cornerRadius: 8,
+            titleFont: { size: 12, weight: '600' }, bodyFont: { size: 11, family: 'JetBrains Mono, monospace' },
             callbacks: {
               label: function(context) {
-                const p = context.raw;
-                const dsLabel = context.dataset.label;
-                if (dsLabel.includes('Theory') || dsLabel.includes('Fit')) {
-                  return [`T² = ${p.y.toFixed(4)} s² at I = ${p.x.toFixed(4)} kg·m²`];
-                }
+                const p = context.raw; const ds = context.dataset.label;
+                if (ds.includes('Theory') || ds.includes('Fit')) return ['T² = ' + p.y.toFixed(4) + ' s² at I = ' + p.x.toFixed(4) + ' kg·m²'];
                 const err = p._error || {};
-                let lines = [dsLabel, `I = ${p.x.toFixed(4)} kg·m²`, `T² = ${p.y.toFixed(4)} s²`, `T = ${Math.sqrt(p.y).toFixed(3)} s`];
-                if (err.x) lines.push(`δI = ±${err.x.toFixed(4)} kg·m²`);
-                if (err.y) lines.push(`δT² = ±${err.y.toFixed(4)} s²`);
+                let lines = [ds, 'I = ' + p.x.toFixed(4) + ' kg·m²', 'T² = ' + p.y.toFixed(4) + ' s²', 'T = ' + Math.sqrt(p.y).toFixed(3) + ' s'];
+                if (err.x) lines.push('δI = ±' + err.x.toFixed(4) + ' kg·m²');
+                if (err.y) lines.push('δT² = ±' + err.y.toFixed(4) + ' s²');
                 return lines;
               }
             }
@@ -365,17 +497,20 @@
       }
     });
 
-    // Residuals chart
+    // Residuals Chart
     const residualsChart = new Chart(residualsCtx, {
       type: 'scatter',
-      data: { datasets: [{ label: 'Residuals', data: [], backgroundColor: '#f78166', borderColor: '#f78166', pointRadius: 5, showLine: false }, { label: 'Zero Line', data: [], borderColor: '#8b949e', borderWidth: 1, borderDash: [4, 4], pointRadius: 0, showLine: true }] },
+      data: { datasets: [
+        { label: 'Residuals', data: [], backgroundColor: C_SIM, borderColor: C_SIM, pointRadius: 6, pointHoverRadius: 8, showLine: false },
+        { label: 'Zero', data: [], borderColor: '#5a6778', borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, showLine: true }
+      ]},
       options: {
         responsive: true, maintainAspectRatio: false,
         scales: {
-          x: { title: { display: true, text: 'I (kg·m²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' },
-          y: { title: { display: true, text: 'Residual (s²)', color: '#8b949e' }, grid: { color: '#30363d' }, ticks: { color: '#8b949e' }, type: 'linear' }
+          x: { title: { display: true, text: 'I (kg·m²)', color: '#7d8a9c', font: { size: 11, weight: '500' } }, grid: { color: '#253040' }, ticks: { color: '#5a6778', font: { size: 10 } }, type: 'linear' },
+          y: { title: { display: true, text: 'Residual (s²)', color: '#7d8a9c', font: { size: 11, weight: '500' } }, grid: { color: '#253040' }, ticks: { color: '#5a6778', font: { size: 10 } }, type: 'linear' }
         },
-        plugins: { legend: { display: true, labels: { color: '#e6edf3' } }, tooltip: { callbacks: { label: ctx => `Residual: ${ctx.raw.y.toFixed(4)} s²` } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => 'Residual: ' + ctx.raw.y.toFixed(4) + ' s²' } } },
         animation: { duration: 0 }
       }
     });
@@ -384,41 +519,22 @@
     function computeInertia() {
       const { L, x, m1, m2, mr } = state;
       const halfL = L / 2;
-      const r1 = halfL - x;
-      const r2 = halfL + x;
+      const r1 = halfL - x, r2 = halfL + x;
       const I_masses = m1 * r1 * r1 + m2 * r2 * r2;
       const I_rod_cm = (1/12) * mr * L * L;
       const I_rod = I_rod_cm + mr * x * x;
       return I_masses + I_rod;
     }
-
-    function updatePhysics() {
-      state.I = computeInertia();
-      state.omega = Math.sqrt(state.k / state.I);
-      state.T = 2 * Math.PI / state.omega;
-    }
-
-    function thetaAtTime(t) {
-      return state.theta0 * Math.cos(state.omega * t);
-    }
+    function updatePhysics() { state.I = computeInertia(); state.omega = Math.sqrt(state.k / state.I); state.T = 2 * Math.PI / state.omega; }
+    function thetaAtTime(t) { return state.theta0 * Math.cos(state.omega * t); }
 
     // ========== UI Sync ==========
     function bindSlider(id, valId, parser = parseFloat, formatter = v => v.toFixed(2)) {
-      const el = document.getElementById(id);
-      const valEl = document.getElementById(valId);
-      el.addEventListener('input', () => {
-        state[id] = parser(el.value);
-        valEl.textContent = formatter(state[id]);
-        if (!state.running) { updatePhysics(); updateStats(); }
-      });
+      const el = document.getElementById(id), valEl = document.getElementById(valId);
+      el.addEventListener('input', () => { state[id] = parser(el.value); valEl.textContent = formatter(state[id]); if (!state.running) { updatePhysics(); updateStats(); } });
     }
-    bindSlider('L', 'val-L');
-    bindSlider('x', 'val-x');
-    bindSlider('m1', 'val-m1');
-    bindSlider('m2', 'val-m2');
-    bindSlider('mr', 'val-mr');
-    bindSlider('k', 'val-k');
-    bindSlider('theta0', 'val-theta0');
+    bindSlider('L', 'val-L'); bindSlider('x', 'val-x'); bindSlider('m1', 'val-m1'); bindSlider('m2', 'val-m2');
+    bindSlider('mr', 'val-mr'); bindSlider('k', 'val-k'); bindSlider('theta0', 'val-theta0');
     bindSlider('dur', 'val-dur', parseFloat, v => v.toFixed(1));
 
     function updateStats() {
@@ -430,438 +546,189 @@
     // ========== Mode Switching ==========
     function switchMode(mode) {
       state.currentMode = mode;
-      document.getElementById('panel-sim').style.display = mode === 'simulation' ? 'block' : 'none';
-      document.getElementById('panel-exp').style.display = mode === 'experimental' ? 'block' : 'none';
+      document.getElementById('panel-sim').classList.toggle('active', mode === 'simulation');
+      document.getElementById('panel-exp').classList.toggle('active', mode === 'experimental');
       document.getElementById('tab-sim').classList.toggle('active', mode === 'simulation');
       document.getElementById('tab-exp').classList.toggle('active', mode === 'experimental');
-      updateChart();
-      updateFitInfo();
+      updateChart(); updateFitInfo();
     }
-
     function switchExpTab(tab) {
       state.currentExpTab = tab;
-      ['fit', 'errors', 'residuals'].forEach(t => {
-        document.getElementById(`exp-tab-${t}`).classList.toggle('active', t === tab);
-        document.querySelectorAll('.tab-btn')[['fit', 'errors', 'residuals'].indexOf(t)].classList.toggle('active', t === tab);
+      ['fit','errors','residuals'].forEach(t => {
+        document.getElementById('exp-tab-' + t).classList.toggle('active', t === tab);
+        document.querySelectorAll('.exp-tab')[[...['fit','errors','residuals']].indexOf(t)].classList.toggle('active', t === tab);
       });
     }
 
-    // ========== Simulation Data Collection ==========
+    // ========== Simulation Data ==========
     function recordDataPoint() {
       const T2 = state.T * state.T;
-      const point = { I: state.I, T: state.T, T2: T2, k: state.k, x: state.x, m1: state.m1, m2: state.m2, L: state.L, mr: state.mr };
-      state.dataPoints.push(point);
-      updateChart();
-      updateSimDataTable();
-      updateFitInfo();
-      document.getElementById('point-count').textContent = `Points: ${state.dataPoints.length}`;
+      state.dataPoints.push({ I: state.I, T: state.T, T2, k: state.k, x: state.x, m1: state.m1, m2: state.m2, L: state.L, mr: state.mr });
+      updateChart(); updateSimTable(); updateFitInfo();
+      document.getElementById('point-count').querySelector('.count').textContent = state.dataPoints.length;
+    }
+    function clearDataPoints() { state.dataPoints = []; updateChart(); updateSimTable(); updateFitInfo(); document.getElementById('point-count').querySelector('.count').textContent = 0; }
+    function updateSimTable() {
+      document.querySelector('#dataTable tbody').innerHTML = state.dataPoints.map((p,i)=>'<tr><td>' + (i+1) + '</td><td>' + p.I.toFixed(4) + '</td><td>' + p.T.toFixed(3) + '</td><td>' + p.T2.toFixed(4) + '</td><td>' + p.k.toFixed(3) + '</td><td>' + p.x.toFixed(3) + '</td><td>' + p.m1.toFixed(2) + '</td><td>' + p.m2.toFixed(2) + '</td></tr>').join('');
     }
 
-    function clearDataPoints() {
-      state.dataPoints = [];
-      updateChart();
-      updateSimDataTable();
-      updateFitInfo();
-      document.getElementById('point-count').textContent = 'Points: 0';
-    }
-
-    function updateSimDataTable() {
-      const tbody = document.querySelector('#dataTable tbody');
-      tbody.innerHTML = state.dataPoints.map((p, i) => `
-        <tr><td>${i + 1}</td><td>${p.I.toFixed(4)}</td><td>${p.T.toFixed(3)}</td><td>${p.T2.toFixed(4)}</td><td>${p.k.toFixed(3)}</td><td>${p.x.toFixed(3)}</td><td>${p.m1.toFixed(2)}</td><td>${p.m2.toFixed(2)}</td></tr>
-      `).join('');
-    }
-
-    // ========== Experimental Data Collection ==========
+    // ========== Experimental Data ==========
     function addExperimentalPoint() {
       const I = parseFloat(document.getElementById('exp-I').value);
       const dI = parseFloat(document.getElementById('exp-dI').value) || 0;
       const T = parseFloat(document.getElementById('exp-T').value);
       const dT = parseFloat(document.getElementById('exp-dT').value) || 0;
-      if (isNaN(I) || isNaN(T) || I <= 0 || T <= 0) { alert('Please enter valid positive values for I and T'); return; }
-      const T2 = T * T;
-      const dT2 = 2 * T * dT; // Error propagation: δ(T²) = 2T·δT
+      if (isNaN(I)||isNaN(T)||I<=0||T<=0) { alert('Enter valid positive values for I and T'); return; }
+      const T2 = T*T, dT2 = 2*T*dT;
       state.expPoints.push({ I, dI, T, dT, T2, dT2 });
-      document.getElementById('exp-I').value = '';
-      document.getElementById('exp-dI').value = '0';
-      document.getElementById('exp-T').value = '';
-      document.getElementById('exp-dT').value = '0';
-      updateChart();
-      updateExpDataTable();
-      updateFitInfo();
-      document.getElementById('exp-point-count').textContent = `Experimental Points: ${state.expPoints.length}`;
+      ['exp-I','exp-dI','exp-T','exp-dT'].forEach(id=>document.getElementById(id).value=id.endsWith('I')||id.endsWith('T')?'':'0');
+      updateChart(); updateExpTable(); updateFitInfo();
+      document.getElementById('exp-point-count').querySelector('.count').textContent = state.expPoints.length;
     }
-
-    function clearExperimentalPoints() {
-      state.expPoints = [];
-      updateChart();
-      updateExpDataTable();
-      updateFitInfo();
-      document.getElementById('exp-point-count').textContent = 'Experimental Points: 0';
+    function clearExperimentalPoints() { state.expPoints = []; updateChart(); updateExpTable(); updateFitInfo(); document.getElementById('exp-point-count').querySelector('.count').textContent = 0; }
+    function updateExpTable() {
+      document.querySelector('#expDataTable tbody').innerHTML = state.expPoints.map((p,i)=>'<tr><td>' + (i+1) + '</td><td>' + p.I.toFixed(4) + ' ± ' + p.dI.toFixed(4) + '</td><td>' + p.T.toFixed(3) + ' ± ' + p.dT.toFixed(3) + '</td><td>' + p.T2.toFixed(4) + ' ± ' + p.dT2.toFixed(4) + '</td><td><button class="btn btn-danger btn-sm btn-table" onclick="removeExpPoint(' + i + ')">✕</button></td></tr>').join('');
     }
-
-    function updateExpDataTable() {
-      const tbody = document.querySelector('#expDataTable tbody');
-      tbody.innerHTML = state.expPoints.map((p, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${p.I.toFixed(4)} ± ${p.dI.toFixed(4)}</td>
-          <td>${p.T.toFixed(3)} ± ${p.dT.toFixed(3)}</td>
-          <td>${p.T2.toFixed(4)} ± ${p.dT2.toFixed(4)}</td>
-          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:0.7rem;" onclick="removeExpPoint(${i})">✕</button></td>
-        </tr>
-      `).join('');
-    }
-
-    function removeExpPoint(index) {
-      state.expPoints.splice(index, 1);
-      updateChart();
-      updateExpDataTable();
-      updateFitInfo();
-      document.getElementById('exp-point-count').textContent = `Experimental Points: ${state.expPoints.length}`;
-    }
+    function removeExpPoint(i) { state.expPoints.splice(i,1); updateChart(); updateExpTable(); updateFitInfo(); document.getElementById('exp-point-count').querySelector('.count').textContent = state.expPoints.length; }
 
     // ========== Chart Updates ==========
     function updateChart() {
-      // Simulation points
-      chart.data.datasets[0].data = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
-      
-      // Experimental points with error bars
-      chart.data.datasets[1].data = state.expPoints.map(p => ({ 
-        x: p.I, y: p.T2, 
-        _error: { x: p.dI, y: p.dT2 },
-        errorBars: { x: { plus: p.dI, minus: p.dI }, y: { plus: p.dT2, minus: p.dT2 } }
-      }));
+      chart.data.datasets[0].data = state.dataPoints.map(p=>({x:p.I,y:p.T2}));
+      chart.data.datasets[1].data = state.expPoints.map(p=>({x:p.I,y:p.T2,_error:{x:p.dI,y:p.dT2},errorBars:{x:{plus:p.dI,minus:p.dI},y:{plus:p.dT2,minus:p.dT2}}}));
 
-      // Theory line
-      const simKVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
-      if (state.dataPoints.length >= 2 && simKVals.length === 1) {
-        const k = state.dataPoints[0].k;
-        const slope = 4 * Math.PI * Math.PI / k;
-        const allI = [...state.dataPoints.map(p => p.I), ...state.expPoints.map(p => p.I)];
-        const minI = Math.min(...allI);
-        const maxI = Math.max(...allI);
-        const padding = (maxI - minI) * 0.1 || 0.01;
-        chart.data.datasets[2].data = [
-          { x: minI - padding, y: slope * (minI - padding) },
-          { x: maxI + padding, y: slope * (maxI + padding) }
-        ];
-      } else {
-        chart.data.datasets[2].data = [];
-      }
+      const simKVals = [...new Set(state.dataPoints.map(p=>p.k.toFixed(3)))];
+      if (state.dataPoints.length>=2 && simKVals.length===1) {
+        const k = state.dataPoints[0].k, slope = 4*Math.PI*Math.PI/k;
+        const allI = [...state.dataPoints.map(p=>p.I), ...state.expPoints.map(p=>p.I)];
+        const minI = Math.min(...allI), maxI = Math.max(...allI), pad = (maxI-minI)*0.1||0.01;
+        chart.data.datasets[2].data = [{x:minI-pad,y:slope*(minI-pad)},{x:maxI+pad,y:slope*(maxI+pad)}];
+      } else chart.data.datasets[2].data = [];
 
-      // Weighted fit line
-      const allPoints = [
-        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2, weight: 1 })),
-        ...state.expPoints.map(p => ({ x: p.I, y: p.T2, weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 }))
-      ];
-      if (allPoints.length >= 2) {
-        const fit = weightedLinearFit(allPoints);
+      const allPoints = [...state.dataPoints.map(p=>({x:p.I,y:p.T2,weight:1})), ...state.expPoints.map(p=>({x:p.I,y:p.T2,weight:p.dT2>0?1/(p.dT2*p.dT2):1}))];
+      if (allPoints.length>=2) {
+        const fit = weightedFit(allPoints);
         if (fit.valid) {
-          const minX = Math.min(...allPoints.map(p => p.x));
-          const maxX = Math.max(...allPoints.map(p => p.x));
-          const padding = (maxX - minX) * 0.1 || 0.01;
-          chart.data.datasets[3].data = [
-            { x: minX - padding, y: fit.slope * (minX - padding) + fit.intercept },
-            { x: maxX + padding, y: fit.slope * (maxX + padding) + fit.intercept }
-          ];
-        } else {
-          chart.data.datasets[3].data = [];
-        }
-      } else {
-        chart.data.datasets[3].data = [];
-      }
+          const minX = Math.min(...allPoints.map(p=>p.x)), maxX = Math.max(...allPoints.map(p=>p.x)), pad = (maxX-minX)*0.1||0.01;
+          chart.data.datasets[3].data = [{x:minX-pad,y:fit.slope*(minX-pad)+fit.intercept},{x:maxX+pad,y:fit.slope*(maxX+pad)+fit.intercept}];
+        } else chart.data.datasets[3].data = [];
+      } else chart.data.datasets[3].data = [];
 
-      chart.update('none');
-      updateResidualsChart();
+      chart.update('none'); updateResidualsChart();
     }
 
     // ========== Weighted Linear Regression ==========
-    function weightedLinearFit(points) {
-      // points: {x, y, weight}
-      const n = points.length;
-      let sumW = 0, sumWX = 0, sumWY = 0, sumWXY = 0, sumWXX = 0;
-      for (const p of points) {
-        const w = p.weight || 1;
-        sumW += w;
-        sumWX += w * p.x;
-        sumWY += w * p.y;
-        sumWXY += w * p.x * p.y;
-        sumWXX += w * p.x * p.x;
-      }
-      const denom = sumW * sumWXX - sumWX * sumWX;
-      if (denom === 0) return { valid: false };
-      const slope = (sumW * sumWXY - sumWX * sumWY) / denom;
-      const intercept = (sumWXX * sumWY - sumWX * sumWXY) / denom;
-
-      // Weighted R²
-      const yMeanW = sumWY / sumW;
-      let ssTot = 0, ssRes = 0;
-      for (const p of points) {
-        const w = p.weight || 1;
-        const pred = slope * p.x + intercept;
-        ssTot += w * (p.y - yMeanW) ** 2;
-        ssRes += w * (p.y - pred) ** 2;
-      }
-      const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
-
-      // Standard errors (weighted)
-      const sigma2 = ssRes / (n - 2);
-      const seSlope = Math.sqrt(sigma2 * sumW / denom);
-      const seIntercept = Math.sqrt(sigma2 * sumWXX / denom);
-
-      // Chi-squared
-      let chi2 = 0;
-      for (const p of points) {
-        const pred = slope * p.x + intercept;
-        const sigmaY = p.weight ? 1 / Math.sqrt(p.weight) : Math.sqrt(sigma2);
-        chi2 += ((p.y - pred) / sigmaY) ** 2;
-      }
-      const dof = n - 2;
-      const reducedChi2 = dof > 0 ? chi2 / dof : NaN;
-
-      return { valid: true, slope, intercept, r2, seSlope, seIntercept, chi2, reducedChi2, dof };
+    function weightedFit(pts) {
+      let n=pts.length, sumW=0, sumWX=0, sumWY=0, sumWXY=0, sumWXX=0;
+      for(const p of pts){ const w=p.weight||1; sumW+=w; sumWX+=w*p.x; sumWY+=w*p.y; sumWXY+=w*p.x*p.y; sumWXX+=w*p.x*p.x; }
+      const denom = sumW*sumWXX - sumWX*sumWX; if(denom===0) return {valid:false};
+      const slope = (sumW*sumWXY - sumWX*sumWY)/denom;
+      const intercept = (sumWXX*sumWY - sumWX*sumWXY)/denom;
+      const yMeanW = sumWY/sumW;
+      let ssTot=0, ssRes=0;
+      for(const p of pts){ const w=p.weight||1, pred=slope*p.x+intercept; ssTot+=w*(p.y-yMeanW)**2; ssRes+=w*(p.y-pred)**2; }
+      const r2 = ssTot===0?1:1-ssRes/ssTot;
+      const sigma2 = ssRes/(n-2);
+      const seSlope = Math.sqrt(sigma2*sumW/denom);
+      const seIntercept = Math.sqrt(sigma2*sumWXX/denom);
+      let chi2=0;
+      for(const p of pts){ const pred=slope*p.x+intercept, sigmaY=p.weight?1/Math.sqrt(p.weight):Math.sqrt(sigma2); chi2+=((p.y-pred)/sigmaY)**2; }
+      const dof=n-2, reducedChi2=dof>0?chi2/dof:NaN;
+      return {valid:true,slope,intercept,r2,seSlope,seIntercept,chi2,reducedChi2,dof};
+    }
+    function linearFit(pts) {
+      const n=pts.length, sumX=pts.reduce((s,p)=>s+p.x,0), sumY=pts.reduce((s,p)=>s+p.y,0), sumXY=pts.reduce((s,p)=>s+p.x*p.y,0), sumXX=pts.reduce((s,p)=>s+p.x*p.x,0);
+      const denom=n*sumXX-sumX*sumX; if(denom===0) return {valid:false};
+      const slope=(n*sumXY-sumX*sumY)/denom, intercept=(sumY-slope*sumX)/n;
+      const yMean=sumY/n, ssTot=pts.reduce((s,p)=>s+(p.y-yMean)**2,0), ssRes=pts.reduce((s,p)=>s+(p.y-(slope*p.x+intercept))**2,0);
+      const r2=ssTot===0?1:1-ssRes/ssTot, sigma2=ssRes/(n-2), seSlope=Math.sqrt(sigma2*n/denom), seIntercept=Math.sqrt(sigma2*sumXX/denom);
+      return {valid:true,slope,intercept,r2,seSlope,seIntercept};
     }
 
-    // ========== Standard Linear Regression (for simulation) ==========
-    function linearFit(points) {
-      const n = points.length;
-      const sumX = points.reduce((s, p) => s + p.x, 0);
-      const sumY = points.reduce((s, p) => s + p.y, 0);
-      const sumXY = points.reduce((s, p) => s + p.x * p.y, 0);
-      const sumXX = points.reduce((s, p) => s + p.x * p.x, 0);
-      const denom = n * sumXX - sumX * sumX;
-      if (denom === 0) return { valid: false };
-      const slope = (n * sumXY - sumX * sumY) / denom;
-      const intercept = (sumY - slope * sumX) / n;
-      const yMean = sumY / n;
-      const ssTot = points.reduce((s, p) => s + (p.y - yMean) ** 2, 0);
-      const ssRes = points.reduce((s, p) => s + (p.y - (slope * p.x + intercept)) ** 2, 0);
-      const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
-      const sigma2 = ssRes / (n - 2);
-      const seSlope = Math.sqrt(sigma2 * n / denom);
-      const seIntercept = Math.sqrt(sigma2 * sumXX / denom);
-      return { valid: true, slope, intercept, r2, seSlope, seIntercept };
-    }
-
-    // ========== Residuals Chart ==========
+    // ========== Residuals ==========
     function updateResidualsChart() {
-      const expPoints = state.expPoints;
-      if (expPoints.length < 2) {
-        residualsChart.data.datasets[0].data = [];
-        residualsChart.data.datasets[1].data = [];
-        residualsChart.update('none');
-        return;
-      }
-      // Use weighted fit from all points for residuals
-      const allPoints = [
-        ...state.dataPoints.map(p => ({ x: p.I, y: p.T2, weight: 1 })),
-        ...expPoints.map(p => ({ x: p.I, y: p.T2, weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 }))
-      ];
-      const fit = weightedLinearFit(allPoints);
-      if (!fit.valid) {
-        residualsChart.data.datasets[0].data = [];
-        residualsChart.data.datasets[1].data = [];
-        residualsChart.update('none');
-        return;
-      }
-      const residualData = expPoints.map(p => {
-        const pred = fit.slope * p.I + fit.intercept;
-        return { x: p.I, y: p.T2 - pred };
-      });
-      const minX = Math.min(...expPoints.map(p => p.I));
-      const maxX = Math.max(...expPoints.map(p => p.I));
-      residualsChart.data.datasets[0].data = residualData;
-      residualsChart.data.datasets[1].data = [
-        { x: minX, y: 0 },
-        { x: maxX, y: 0 }
-      ];
-      residualsChart.update('none');
+      const pts = state.expPoints;
+      if (pts.length<2) { residualsChart.data.datasets[0].data=[]; residualsChart.data.datasets[1].data=[]; residualsChart.update('none'); return; }
+      const allPts = [...state.dataPoints.map(p=>({x:p.I,y:p.T2,weight:1})), ...pts.map(p=>({x:p.I,y:p.T2,weight:p.dT2>0?1/(p.dT2*p.dT2):1}))];
+      const fit = weightedFit(allPts);
+      if(!fit.valid){ residualsChart.data.datasets[0].data=[]; residualsChart.data.datasets[1].data=[]; residualsChart.update('none'); return; }
+      const data = pts.map(p=>({x:p.I,y:p.T2-(fit.slope*p.I+fit.intercept)}));
+      const minX=Math.min(...pts.map(p=>p.I)), maxX=Math.max(...pts.map(p=>p.I));
+      residualsChart.data.datasets[0].data=data; residualsChart.data.datasets[1].data=[{x:minX,y:0},{x:maxX,y:0}]; residualsChart.update('none');
     }
 
     // ========== Fit Info ==========
     function updateFitInfo() {
-      // Simulation fit
-      const simEl = document.getElementById('fitInfo');
-      const simPoints = state.dataPoints.map(p => ({ x: p.I, y: p.T2 }));
-      if (simPoints.length < 2) {
-        simEl.style.display = 'none';
-      } else {
-        const fit = linearFit(simPoints);
-        const kVals = [...new Set(state.dataPoints.map(p => p.k.toFixed(3)))];
-        let theorySlope = null;
-        if (kVals.length === 1) theorySlope = 4 * Math.PI * Math.PI / state.dataPoints[0].k;
-        
-        simEl.style.display = 'block';
-        let html = '<strong>📊 Simulation Data Fit:</strong><br>';
-        if (fit.valid) {
-          html += `T² = ${fit.slope.toFixed(4)}·I + ${fit.intercept.toFixed(4)}<br>`;
-          html += `R² = ${fit.r2.toFixed(6)}<br>`;
-          html += `SE(slope) = ±${fit.seSlope.toFixed(4)}, SE(intercept) = ±${fit.seIntercept.toFixed(4)}<br>`;
-        } else {
-          html += `<span class="warn">⚠ Cannot fit — all I values identical</span><br>`;
-        }
-        if (theorySlope !== null) {
-          html += `<strong>Theory:</strong> T² = ${theorySlope.toFixed(4)}·I (κ = ${state.dataPoints[0].k.toFixed(3)})<br>`;
-          if (fit.valid) {
-            const error = Math.abs((fit.slope - theorySlope) / theorySlope * 100);
-            html += `<span class="${error < 5 ? 'good' : 'warn'}">Slope error: ${error.toFixed(2)}%</span>`;
-          }
-        }
-        simEl.innerHTML = html;
+      // Simulation
+      const simEl=document.getElementById('fitInfo'), simPts=state.dataPoints.map(p=>({x:p.I,y:p.T2}));
+      if(simPts.length<2){ simEl.style.display='none'; }
+      else{
+        const fit=linearFit(simPts), kVals=[...new Set(state.dataPoints.map(p=>p.k.toFixed(3)))], theorySlope=kVals.length===1?4*Math.PI*Math.PI/state.dataPoints[0].k:null;
+        simEl.style.display='block';
+        let html='<strong>📊 Simulation Data Fit:</strong><br>';
+        if(fit.valid){ html+='T² = ' + fit.slope.toFixed(4) + '·I + ' + fit.intercept.toFixed(4) + '<br>R² = ' + fit.r2.toFixed(6) + '<br>SE(slope)=±' + fit.seSlope.toFixed(4) + ', SE(intercept)=±' + fit.seIntercept.toFixed(4) + '<br>'; }
+        else html+='<span class="warn">⚠ Cannot fit — all I values identical</span><br>';
+        if(theorySlope!==null){ html+='<strong>Theory:</strong> T² = ' + theorySlope.toFixed(4) + '·I (κ = ' + state.dataPoints[0].k.toFixed(3) + ')<br>'; if(fit.valid){ const err=Math.abs((fit.slope-theorySlope)/theorySlope*100); html+='<span class="' + (err<5?'good':'warn') + '">Slope error: ' + err.toFixed(2) + '%</span>'; } }
+        simEl.innerHTML=html;
       }
-
-      // Experimental fit tabs
-      updateExpFitTab();
+      updateExpTabs();
     }
 
-    function updateExpFitTab() {
-      const expPoints = state.expPoints;
-      if (expPoints.length < 2) {
-        document.getElementById('exp-tab-fit').innerHTML = '<span class="warn">Need ≥2 points for fit</span>';
-        document.getElementById('exp-tab-errors').innerHTML = '<span class="warn">Need ≥2 points for error analysis</span>';
+    function updateExpTabs() {
+      const pts=state.expPoints;
+      if(pts.length<2){
+        document.getElementById('exp-tab-fit').innerHTML='<span class="warn">Need ≥2 points for fit</span>';
+        document.getElementById('exp-tab-errors').innerHTML='<span class="warn">Need ≥2 points for error analysis</span>';
         return;
       }
+      const expW=pts.map(p=>({x:p.I,y:p.T2,weight:p.dT2>0?1/(p.dT2*p.dT2):1})), fit=weightedFit(expW);
 
-      // Weighted fit using experimental points only
-      const expPointsWeighted = expPoints.map(p => ({ 
-        x: p.I, y: p.T2, 
-        weight: p.dT2 > 0 ? 1 / (p.dT2 * p.dT2) : 1 
-      }));
-      const fit = weightedLinearFit(expPointsWeighted);
+      // Fit Results
+      const fitEl=document.getElementById('exp-tab-fit');
+      if(fit.valid){
+        const kFit=4*Math.PI*Math.PI/fit.slope, dk=kFit*(fit.seSlope/fit.slope);
+        fitEl.innerHTML='<strong>🔬 Weighted Experimental Fit:</strong><br>T² = (' + fit.slope.toFixed(4) + ' ± ' + fit.seSlope.toFixed(4) + ')·I + (' + fit.intercept.toFixed(4) + ' ± ' + fit.seIntercept.toFixed(4) + ')<br>R² = ' + fit.r2.toFixed(6) + '<br><strong>Implied κ:</strong> ' + kFit.toFixed(4) + ' ± ' + dk.toFixed(4) + ' N·m/rad<br><strong>χ² = ' + fit.chi2.toFixed(2) + ',</strong> dof = ' + fit.dof + ', <strong>χ²/dof = ' + fit.reducedChi2.toFixed(2) + '</strong> <span class="' + (fit.reducedChi2>0.5&&fit.reducedChi2<2?'good':'warn') + '">' + (fit.reducedChi2>0.5&&fit.reducedChi2<2?'✓ Good fit':'⚠ Check errors') + '</span>';
+      }else fitEl.innerHTML='<span class="warn">⚠ Cannot fit — all I values identical</span>';
 
-      // --- Fit Results Tab ---
-      const fitEl = document.getElementById('exp-tab-fit');
-      if (fit.valid) {
-        const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
-        const dk = kFromFit * (fit.seSlope / fit.slope); // Error propagation for κ
-        let html = '<strong>🔬 Weighted Experimental Fit:</strong><br>';
-        html += `T² = (${fit.slope.toFixed(4)} ± ${fit.seSlope.toFixed(4)})·I + (${fit.intercept.toFixed(4)} ± ${fit.seIntercept.toFixed(4)})<br>`;
-        html += `R² = ${fit.r2.toFixed(6)}<br>`;
-        html += `<strong>Implied κ:</strong> ${kFromFit.toFixed(4)} ± ${dk.toFixed(4)} N·m/rad<br>`;
-        html += `<strong>χ² = ${fit.chi2.toFixed(2)},</strong> dof = ${fit.dof}, <strong>χ²/dof = ${fit.reducedChi2.toFixed(2)}</strong> `;
-        html += `<span class="${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? 'good' : 'warn'}">${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? '✓ Good fit' : '⚠ Check errors'}</span>`;
-        fitEl.innerHTML = html;
-      } else {
-        fitEl.innerHTML = '<span class="warn">⚠ Cannot fit — all I values identical</span>';
-      }
-
-      // --- Error Analysis Tab ---
-      const errEl = document.getElementById('exp-tab-errors');
-      if (fit.valid) {
-        const kFromFit = 4 * Math.PI * Math.PI / fit.slope;
-        const dk = kFromFit * (fit.seSlope / fit.slope);
-        
-        // Also show unweighted fit for comparison
-        const unweighted = linearFit(expPoints.map(p => ({ x: p.I, y: p.T2 })));
-        
-        let html = '<strong>📐 Error Analysis:</strong><br><br>';
-        html += '<strong>Weighted Fit (errors in T²):</strong><br>';
-        html += `Slope = ${fit.slope.toFixed(4)} ± ${fit.seSlope.toFixed(4)}<br>`;
-        html += `Intercept = ${fit.intercept.toFixed(4)} ± ${fit.seIntercept.toFixed(4)}<br>`;
-        html += `κ = ${kFromFit.toFixed(4)} ± ${dk.toFixed(4)} N·m/rad<br>`;
-        html += `Relative error in κ: ${(dk/kFromFit*100).toFixed(1)}%<br><br>`;
-        
-        html += '<strong>Unweighted Fit (for comparison):</strong><br>';
-        if (unweighted.valid) {
-          const kUnw = 4 * Math.PI * Math.PI / unweighted.slope;
-          html += `Slope = ${unweighted.slope.toFixed(4)} ± ${unweighted.seSlope.toFixed(4)}<br>`;
-          html += `Intercept = ${unweighted.intercept.toFixed(4)} ± ${unweighted.seIntercept.toFixed(4)}<br>`;
-          html += `κ = ${kUnw.toFixed(4)} N·m/rad<br><br>`;
-        }
-        
-        html += '<strong>Error Propagation Details:</strong><br>';
-        html += `δ(T²) = 2T·δT for each point<br>`;
-        html += `Weights = 1/(δT²)² for weighted regression<br>`;
-        html += `χ² = Σ[(yᵢ - fit)²/σᵢ²] = ${fit.chi2.toFixed(2)}<br>`;
-        html += `Reduced χ² = χ²/dof = ${fit.reducedChi2.toFixed(2)} `;
-        html += `<span class="${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? 'good' : 'warn'}">${fit.reducedChi2 > 0.5 && fit.reducedChi2 < 2 ? '(consistent with errors)' : '(errors may be under/overestimated)'}</span>`;
-        errEl.innerHTML = html;
-      } else {
-        errEl.innerHTML = '<span class="warn">⚠ Cannot compute errors — all I values identical</span>';
-      }
+      // Error Analysis
+      const errEl=document.getElementById('exp-tab-errors');
+      if(fit.valid){
+        const kFit=4*Math.PI*Math.PI/fit.slope, dk=kFit*(fit.seSlope/fit.slope), unw=linearFit(pts.map(p=>({x:p.I,y:p.T2})));
+        let html='<strong>📐 Error Analysis:</strong><br><br><strong>Weighted Fit (errors in T²):</strong><br>Slope = ' + fit.slope.toFixed(4) + ' ± ' + fit.seSlope.toFixed(4) + '<br>Intercept = ' + fit.intercept.toFixed(4) + ' ± ' + fit.seIntercept.toFixed(4) + '<br>κ = ' + kFit.toFixed(4) + ' ± ' + dk.toFixed(4) + ' N·m/rad<br>Relative error in κ: ' + (dk/kFit*100).toFixed(1) + '%<br><br><strong>Unweighted Fit (for comparison):</strong><br>';
+        if(unw.valid){ const kU=4*Math.PI*Math.PI/unw.slope; html+='Slope = ' + unw.slope.toFixed(4) + ' ± ' + unw.seSlope.toFixed(4) + '<br>Intercept = ' + unw.intercept.toFixed(4) + ' ± ' + unw.seIntercept.toFixed(4) + '<br>κ = ' + kU.toFixed(4) + ' N·m/rad<br><br>'; }
+        html+='<strong>Error Propagation:</strong><br>δ(T²) = 2T·δT per point<br>Weights = 1/(δT²)² for weighted regression<br>χ² = Σ[(yᵢ−fit)²/σᵢ²] = ' + fit.chi2.toFixed(2) + '<br>Reduced χ² = χ²/dof = ' + fit.reducedChi2.toFixed(2) + ' <span class="' + (fit.reducedChi2>0.5&&fit.reducedChi2<2?'good':'warn') + '">' + (fit.reducedChi2>0.5&&fit.reducedChi2<2?'(consistent with errors)':'(errors may be under/overestimated)') + '</span>';
+        errEl.innerHTML=html;
+      }else errEl.innerHTML='<span class="warn">⚠ Cannot compute errors — all I values identical</span>';
     }
 
     // ========== Simulation Animation ==========
-    function startSimulation() {
-      updatePhysics();
-      state.running = true;
-      state.paused = false;
-      state.t = 0;
-      state.thetaHistory = [];
-      state.timeHistory = [];
-      document.getElementById('btn-pause').disabled = false;
-      document.getElementById('btn-pause').textContent = '⏸ Pause';
-      state.lastTime = performance.now();
-      animate(state.lastTime);
-    }
-
-    function togglePause() {
-      if (!state.running) return;
-      state.paused = !state.paused;
-      document.getElementById('btn-pause').textContent = state.paused ? '▶ Resume' : '⏸ Pause';
-      if (!state.paused) {
-        state.lastTime = performance.now();
-        animate(state.lastTime);
-      }
-    }
-
-    function animate(now) {
-      if (!state.running || state.paused) return;
-      const elapsed = (now - state.lastTime) / 1000;
-      state.lastTime = now;
-      const steps = Math.max(1, Math.floor(elapsed / state.dt));
-      for (let i = 0; i < steps; i++) {
-        state.t += state.dt;
-        if (state.t > state.dur) { state.running = false; break; }
-        const th = thetaAtTime(state.t);
-        state.timeHistory.push(state.t);
-        state.thetaHistory.push(th);
-      }
-      drawSimulation();
-      if (state.running) requestAnimationFrame(animate);
-    }
+    function startSimulation() { updatePhysics(); state.running=true; state.paused=false; state.t=0; state.thetaHistory=[]; state.timeHistory=[]; document.getElementById('btn-pause').disabled=false; document.getElementById('btn-pause').innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause'; state.lastTime=performance.now(); animate(state.lastTime); }
+    function togglePause() { if(!state.running) return; state.paused=!state.paused; document.getElementById('btn-pause').innerHTML=state.paused?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21"></polygon></svg> Resume':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause'; if(!state.paused){ state.lastTime=performance.now(); animate(state.lastTime); } }
+    function animate(now) { if(!state.running||state.paused) return; const dt=(now-state.lastTime)/1000; state.lastTime=now; const steps=Math.max(1,Math.floor(dt/state.dt)); for(let i=0;i<steps;i++){ state.t+=state.dt; if(state.t>state.dur){ state.running=false; break; } state.timeHistory.push(state.t); state.thetaHistory.push(thetaAtTime(state.t)); } drawSimulation(); if(state.running) requestAnimationFrame(animate); }
 
     // ========== Canvas Drawing ==========
     function drawSimulation() {
-      const { L, x, theta0 } = state;
-      const w = canvas.width, h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-      const cx = w / 2, cy = h / 2;
-      const scale = Math.min(w, h) * 0.35 / L;
-      const theta = thetaAtTime(state.t);
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(theta);
-      const rodHalfPx = (L / 2) * scale;
-      ctx.beginPath(); ctx.moveTo(-rodHalfPx, 0); ctx.lineTo(rodHalfPx, 0);
-      ctx.strokeStyle = '#58a6ff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.stroke();
-      const brassX = rodHalfPx;
-      const brassR = Math.max(12, 20 * Math.cbrt(state.m1 / 0.5));
-      ctx.beginPath(); ctx.arc(brassX, 0, brassR, 0, Math.PI * 2);
-      ctx.fillStyle = '#f78166'; ctx.fill();
-      ctx.strokeStyle = '#ffa657'; ctx.lineWidth = 2; ctx.stroke();
-      const plasticX = -rodHalfPx;
-      const plasticR = Math.max(10, 18 * Math.cbrt(state.m2 / 0.1));
-      ctx.beginPath(); ctx.arc(plasticX, 0, plasticR, 0, Math.PI * 2);
-      ctx.fillStyle = '#7ee787'; ctx.fill();
-      ctx.strokeStyle = '#a5f79d'; ctx.lineWidth = 2; ctx.stroke();
-      const axisPx = x * scale;
-      ctx.beginPath(); ctx.moveTo(axisPx, -14); ctx.lineTo(axisPx, 14);
-      ctx.strokeStyle = '#a371f7'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.beginPath(); ctx.arc(axisPx, 0, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#a371f7'; ctx.fill();
+      const {L,x}=state, w=canvas.width, h=canvas.height;
+      ctx.clearRect(0,0,w,h);
+      const cx=w/2, cy=h/2, scale=Math.min(w,h)*0.35/L, theta=thetaAtTime(state.t);
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(theta);
+      const half=(L/2)*scale;
+      ctx.beginPath(); ctx.moveTo(-half,0); ctx.lineTo(half,0); ctx.strokeStyle='#3b82f6'; ctx.lineWidth=7; ctx.lineCap='round'; ctx.stroke();
+      const bX=half, bR=Math.max(12,20*Math.cbrt(state.m1/0.5));
+      ctx.beginPath(); ctx.arc(bX,0,bR,0,Math.PI*2); ctx.fillStyle='#f97316'; ctx.fill(); ctx.strokeStyle='#fb923c'; ctx.lineWidth=2; ctx.stroke();
+      const pX=-half, pR=Math.max(10,18*Math.cbrt(state.m2/0.1));
+      ctx.beginPath(); ctx.arc(pX,0,pR,0,Math.PI*2); ctx.fillStyle='#10b981'; ctx.fill(); ctx.strokeStyle='#34d399'; ctx.lineWidth=2; ctx.stroke();
+      const aX=x*scale;
+      ctx.beginPath(); ctx.moveTo(aX,-16); ctx.lineTo(aX,16); ctx.strokeStyle='#8b5cf6'; ctx.lineWidth=4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(aX,0,6,0,Math.PI*2); ctx.fillStyle='#8b5cf6'; ctx.fill();
       ctx.restore();
-      ctx.font = '14px monospace'; ctx.fillStyle = '#8b949e'; ctx.textAlign = 'left';
-      ctx.fillText(`θ = ${theta.toFixed(3)} rad`, 12, 24);
-      ctx.fillText(`t = ${state.t.toFixed(1)} / ${state.dur}s`, 12, 44);
-      ctx.fillText(`T = ${state.T.toFixed(2)} s`, 12, 64);
+      ctx.font='13px "JetBrains Mono", monospace'; ctx.fillStyle='#7d8a9c'; ctx.textAlign='left';
+      ctx.fillText('θ = ' + theta.toFixed(3) + ' rad', 12, 22);
+      ctx.fillText('t = ' + state.t.toFixed(1) + ' / ' + state.dur + 's', 12, 42);
+      ctx.fillText('T = ' + state.T.toFixed(2) + ' s', 12, 62);
     }
 
-    // Initial
-    updatePhysics();
-    updateStats();
-    drawSimulation();
+    // Init
+    updatePhysics(); updateStats(); drawSimulation();
   </script>
 </body>
 </html>
