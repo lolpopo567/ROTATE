@@ -358,17 +358,37 @@
 
           <!-- Experimental Mode Panel -->
           <div id="panel-exp" class="tab-content" style="display:none;">
-            <p class="require-note">Enter measured I, T values with uncertainties. Error bars and weighted fit computed automatically.</p>
-
-            <div class="input-form">
-              <div class="input-group"><label>I (kg·m²)</label><input type="number" class="input-field" id="exp-I" step="0.0001" placeholder="0.0125"></div>
-              <div class="input-group"><label>δI (kg·m²)</label><input type="number" class="input-field" id="exp-dI" step="0.0001" placeholder="0.0005" value="0"></div>
-              <div class="input-group"><label>T (s)</label><input type="number" class="input-field" id="exp-T" step="0.01" placeholder="2.45"></div>
-              <div class="input-group"><label>δT (s)</label><input type="number" class="input-field" id="exp-dT" step="0.01" placeholder="0.05" value="0"></div>
-              <button class="btn btn-primary" onclick="addExperimentalPoint()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Add Point</button>
+            <div style="background: var(--bg); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 16px; margin-bottom: 16px;">
+              <div style="display: flex; align-items: flex-start; gap: 12px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                <div>
+                  <strong style="color: var(--text);">Manual Data Entry</strong>
+                  <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Enter your measured values below. <strong>I</strong> and <strong>T</strong> are required; uncertainties <strong>δI</strong> and <strong>δT</strong> are optional (default 0). Press <kbd style="background: var(--bg-elevated); padding: 1px 6px; border-radius: 3px; font-family: monospace; font-size: 0.7rem;">Enter</kbd> in any field to add the point.</p>
+                </div>
+              </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+            <div class="input-form" style="gap: 10px;">
+              <div class="input-group" style="flex: 1; min-width: 140px;">
+                <label>I — Moment of Inertia (kg·m²)</label>
+                <input type="number" class="input-field" id="exp-I" step="0.0001" placeholder="e.g. 0.0125" autocomplete="off">
+              </div>
+              <div class="input-group" style="flex: 1; min-width: 120px;">
+                <label>δI — Uncertainty in I (kg·m²)</label>
+                <input type="number" class="input-field" id="exp-dI" step="0.0001" placeholder="e.g. 0.0005" value="0" autocomplete="off">
+              </div>
+              <div class="input-group" style="flex: 1; min-width: 140px;">
+                <label>T — Period (s)</label>
+                <input type="number" class="input-field" id="exp-T" step="0.01" placeholder="e.g. 2.45" autocomplete="off">
+              </div>
+              <div class="input-group" style="flex: 1; min-width: 120px;">
+                <label>δT — Uncertainty in T (s)</label>
+                <input type="number" class="input-field" id="exp-dT" step="0.01" placeholder="e.g. 0.05" value="0" autocomplete="off">
+              </div>
+              <button class="btn btn-primary" onclick="addExperimentalPoint()" style="height: 42px; padding: 0 24px; flex-shrink: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span style="margin-left: 6px;">Add Point</span></button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px;">
               <button class="btn btn-danger btn-sm" onclick="clearExperimentalPoints()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Clear All</button>
               <span class="point-badge" id="exp-point-count">Experimental Points: <span class="count">0</span></span>
             </div>
@@ -536,6 +556,13 @@
     bindSlider('L', 'val-L'); bindSlider('x', 'val-x'); bindSlider('m1', 'val-m1'); bindSlider('m2', 'val-m2');
     bindSlider('mr', 'val-mr'); bindSlider('k', 'val-k'); bindSlider('theta0', 'val-theta0');
     bindSlider('dur', 'val-dur', parseFloat, v => v.toFixed(1));
+
+    // Enter key support for experimental inputs
+    ['exp-I','exp-dI','exp-T','exp-dT'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); addExperimentalPoint(); document.getElementById('exp-I').focus(); }
+      });
+    });
 
     function updateStats() {
       document.getElementById('stat-I').textContent = state.I.toFixed(4);
